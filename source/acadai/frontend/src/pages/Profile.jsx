@@ -1,0 +1,240 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Trash2 } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
+import { api } from '../lib/api'
+import { WEEKDAYS } from '../lib/constants'
+import { fmtTime } from '../lib/time'
+import { EmptyState, ErrorNote } from '../components/ui'
+
+const hhmm = (t) => (t ? t.slice(0, 5) : '')
+
+function ProfileForm() {
+  const { profile, updateProfile } = useAuth()
+  const zones = useMemo(() => {
+    const all = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : ['Asia/Manila', 'UTC']
+    return all.includes(profile.timezone) ? all : [profile.timezone, ...all]
+  }, [profile.timezone])
+  const [form, setForm] = useState({
+    full_name: profile.full_name ?? '',
+    program: profile.program ?? '',
+    year_level: profile.year_level ?? '',
+    timezone: profile.timezone,
+    study_start: hhmm(profile.study_start),
+    study_end: hhmm(profile.study_end),
+    daily_study_hours: profile.daily_study_hours,
+  })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [saved, setSaved] = useState(false)
+  const set = (key) => (e) => {
+    setSaved(false)
+    setForm((f) => ({ ...f, [key]: e.target.value }))
+  }
+
+  async function submit(e) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      await updateProfile({
+        full_name: form.full_name.trim(),
+        program: form.program.trim() || null,
+        year_level: form.year_level === '' ? null : Number(form.year_level),
+        timezone: form.timezone,
+        study_start: form.study_start,
+        study_end: form.study_end,
+        daily_study_hours: Number(form.daily_study_hours),
+      })
+      setSaved(true)
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="panel space-y-4 p-5">
+      <h2 className="text-xl font-semibold">Academic profile</h2>
+      <ErrorNote message={error} />
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label className="label" htmlFor="p-name">Full name</label>
+          <input id="p-name" className="field" required maxLength={120} value={form.full_name} onChange={set('full_name')} />
+        </div>
+        <div>
+          <label className="label" htmlFor="p-prog">Program</label>
+          <input id="p-prog" className="field" maxLength={120} value={form.program} onChange={set('program')} placeholder="BS Computer Science" />
+        </div>
+        <div>
+          <label className="label" htmlFor="p-year">Year level</label>
+          <input id="p-year" className="field" type="number" min="1" max="10" value={form.year_level} onChange={set('year_level')} />
+        </div>
+        <div>
+          <label className="label" htmlFor="p-tz">Timezone</label>
+          <select id="p-tz" className="field" value={form.timezone} onChange={set('timezone')}>
+            {zones.map((z) => <option key={z} value={z}>{z}</option>)}
+          </select>
+        </div>
+      </div>
+
+      <fieldset className="rounded-md border border-paper-line p-3">
+        <legend className="px-1 text-sm font-medium text-ink-soft">Preferred study hours</legend>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div>
+            <label className="label" htmlFor="p-start">Window starts</label>
+            <input id="p-start" className="field" type="time" required value={form.study_start} onChange={set('study_start')} />
+          </div>
+          <div>
+            <label className="label" htmlFor="p-end">Window ends</label>
+            <input id="p-end" className="field" type="time" required value={form.study_end} onChange={set('study_end')} />
+          </div>
+          <div>
+            <label className="label" htmlFor="p-hours">Hours per day</label>
+            <input id="p-hours" className="field" type="number" min="0.5" max="16" step="0.5" required value={form.daily_study_hours} onChange={set('daily_study_hours')} />
+          </div>
+        </div>
+        <p className="mt-2 text-sm text-ink-mute">
+          Free time inside this window, minus classes and exams, is what the planner treats as available, up to your daily hours.
+        </p>
+      </fieldset>
+
+      <div className="flex items-center gap-3">
+        <button type="submit" className="btn-primary" disabled={busy}>Save profile</button>
+        {saved && <span role="status" className="text-sm text-pine">Saved</span>}
+      </div>
+    </form>
+  )
+}
+
+function ClassSchedule() {
+  const [classes, setClasses] = useState(null)
+  const [error, setError] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [form, setForm] = useState({ title: '', course_code: '', day_of_week: 0, start_time: '09:00', end_time: '10:30', location: '' })
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
+
+  const load = useCallback(async () => {
+    try {
+      setClasses(await api.classes.list())
+    } catch (e) {
+      setError(e.message)
+    }
+  }, [])
+  useEffect(() => {
+    load()
+  }, [load])
+
+  async function add(e) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    try {
+      await api.classes.create({
+        title: form.title.trim(),
+        course_code: form.course_code.trim() || null,
+        day_of_week: Number(form.day_of_week),
+        start_time: form.start_time,
+        end_time: form.end_time,
+        location: form.location.trim() || null,
+      })
+      setForm((f) => ({ ...f, title: '', course_code: '', location: '' }))
+      await load()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function remove(c) {
+    try {
+      await api.classes.remove(c.id)
+      await load()
+    } catch (err) {
+      setError(err.message)
+    }
+  }
+
+  return (
+    <section className="panel space-y-4 p-5">
+      <div>
+        <h2 className="text-xl font-semibold">Class schedule</h2>
+        <p className="text-sm text-ink-mute">Weekly meetings repeat on the calendar and count as busy time.</p>
+      </div>
+      <ErrorNote message={error} />
+
+      <form onSubmit={add} className="grid gap-3 rounded-md bg-paper p-3 sm:grid-cols-6">
+        <div className="sm:col-span-3">
+          <label className="label" htmlFor="c-title">Class</label>
+          <input id="c-title" className="field" required maxLength={120} value={form.title} onChange={set('title')} placeholder="Data Structures" />
+        </div>
+        <div className="sm:col-span-3">
+          <label className="label" htmlFor="c-code">Course code</label>
+          <input id="c-code" className="field" maxLength={30} value={form.course_code} onChange={set('course_code')} placeholder="CS 201" />
+        </div>
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor="c-day">Day</label>
+          <select id="c-day" className="field" value={form.day_of_week} onChange={set('day_of_week')}>
+            {WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
+          </select>
+        </div>
+        <div>
+          <label className="label" htmlFor="c-start">Starts</label>
+          <input id="c-start" className="field" type="time" required value={form.start_time} onChange={set('start_time')} />
+        </div>
+        <div>
+          <label className="label" htmlFor="c-end">Ends</label>
+          <input id="c-end" className="field" type="time" required value={form.end_time} onChange={set('end_time')} />
+        </div>
+        <div className="sm:col-span-2">
+          <label className="label" htmlFor="c-loc">Room</label>
+          <input id="c-loc" className="field" maxLength={120} value={form.location} onChange={set('location')} />
+        </div>
+        <div className="sm:col-span-6">
+          <button type="submit" className="btn-primary" disabled={busy}>Add class</button>
+        </div>
+      </form>
+
+      {!classes ? null : classes.length === 0 ? (
+        <EmptyState title="No classes added">Add your weekly classes so the calendar can flag overlaps and free time.</EmptyState>
+      ) : (
+        <div className="space-y-3">
+          {WEEKDAYS.map((day, i) => {
+            const todays = classes.filter((c) => c.day_of_week === i)
+            if (!todays.length) return null
+            return (
+              <div key={day}>
+                <h3 className="text-sm font-semibold text-ink-soft">{day}</h3>
+                <ul className="mt-1 divide-y divide-paper-line rounded-md border border-paper-line">
+                  {todays.map((c) => (
+                    <li key={c.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                      <span className="w-36 shrink-0 text-ink-soft">{fmtTime(hhmm(c.start_time))} to {fmtTime(hhmm(c.end_time))}</span>
+                      <span className="min-w-0 flex-1 truncate">
+                        <strong>{c.course_code ? `${c.course_code} ` : ''}{c.title}</strong>
+                        {c.location && <span className="text-ink-mute"> in {c.location}</span>}
+                      </span>
+                      <button type="button" onClick={() => remove(c)} className="rounded p-1.5 text-ink-mute hover:bg-pen-tint hover:text-pen" aria-label={`Delete ${c.title}`}>
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </section>
+  )
+}
+
+export default function Profile() {
+  return (
+    <div className="space-y-5">
+      <h1 className="text-3xl font-bold">Profile</h1>
+      <ProfileForm />
+      <ClassSchedule />
+    </div>
+  )
+}

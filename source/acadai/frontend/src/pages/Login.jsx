@@ -1,0 +1,92 @@
+import { useState } from 'react'
+import { Navigate } from 'react-router-dom'
+import { useAuth } from '../context/AuthContext'
+import { supabaseConfigured } from '../lib/supabase'
+import { ErrorNote } from '../components/ui'
+
+export default function Login() {
+  const { session, signIn, signUp } = useAuth()
+  const [mode, setMode] = useState('signin')
+  const [form, setForm] = useState({ name: '', email: '', password: '' })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [notice, setNotice] = useState(null)
+
+  if (session) return <Navigate to="/" replace />
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
+  const signingUp = mode === 'signup'
+
+  async function submit(e) {
+    e.preventDefault()
+    setBusy(true)
+    setError(null)
+    setNotice(null)
+    const { data, error: err } = signingUp
+      ? await signUp(form.email.trim(), form.password, form.name.trim())
+      : await signIn(form.email.trim(), form.password)
+    setBusy(false)
+    if (err) return setError(err.message)
+    if (signingUp && !data.session) {
+      setNotice('Check your email to confirm your account, then sign in.')
+      setMode('signin')
+    }
+  }
+
+  return (
+    <div className="grid min-h-screen md:grid-cols-2">
+      <section className="flex flex-col justify-between bg-ink p-8 text-white md:p-12">
+        <p className="font-display text-2xl font-bold">AcadAI</p>
+        <div className="my-12 max-w-md">
+          <h1 className="text-4xl font-bold leading-tight md:text-5xl">Know what to study next, and when you can fit it in.</h1>
+          <p className="mt-4 text-white/75">
+            Track every assignment, quiz and exam, see where your classes and deadlines collide, and get a plan built from your
+            real schedule.
+          </p>
+        </div>
+        <p className="text-sm text-white/50">Scores and conflict checks are rule-based and predictable. AI writes the advice.</p>
+      </section>
+
+      <section className="flex items-center justify-center p-6 md:p-12">
+        <form onSubmit={submit} className="w-full max-w-sm space-y-4">
+          <h2 className="text-2xl font-semibold">{signingUp ? 'Create your account' : 'Sign in'}</h2>
+          {!supabaseConfigured && <ErrorNote message="Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY." />}
+          <ErrorNote message={error} />
+          {notice && <p role="status" className="rounded-md bg-pine-tint px-3 py-2 text-sm text-pine">{notice}</p>}
+          {signingUp && (
+            <div>
+              <label className="label" htmlFor="name">Full name</label>
+              <input id="name" className="field" required maxLength={120} autoComplete="name" value={form.name} onChange={set('name')} />
+            </div>
+          )}
+          <div>
+            <label className="label" htmlFor="email">Email</label>
+            <input id="email" type="email" className="field" required autoComplete="email" value={form.email} onChange={set('email')} />
+          </div>
+          <div>
+            <label className="label" htmlFor="password">Password</label>
+            <input
+              id="password"
+              type="password"
+              className="field"
+              required
+              minLength={8}
+              autoComplete={signingUp ? 'new-password' : 'current-password'}
+              value={form.password}
+              onChange={set('password')}
+            />
+            {signingUp && <p className="mt-1 text-xs text-ink-mute">At least 8 characters.</p>}
+          </div>
+          <button type="submit" className="btn-primary w-full" disabled={busy || !supabaseConfigured}>
+            {signingUp ? 'Create account' : 'Sign in'}
+          </button>
+          <p className="text-center text-sm text-ink-soft">
+            {signingUp ? 'Already have an account?' : 'New to AcadAI?'}{' '}
+            <button type="button" className="font-semibold text-brand underline" onClick={() => { setMode(signingUp ? 'signin' : 'signup'); setError(null) }}>
+              {signingUp ? 'Sign in' : 'Create an account'}
+            </button>
+          </p>
+        </form>
+      </section>
+    </div>
+  )
+}

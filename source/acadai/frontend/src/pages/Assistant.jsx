@@ -1,0 +1,201 @@
+import { useEffect, useRef, useState } from 'react'
+import { SendHorizontal, Sparkles, Trash2 } from 'lucide-react'
+import { api } from '../lib/api'
+import { fmtHours } from '../lib/time'
+import { ErrorNote, Spinner } from '../components/ui'
+
+const SUGGESTIONS = [
+  'What should I work on first today?',
+  'Do I have free time on Thursday afternoon?',
+  'Which deadlines are most at risk?',
+  'Help me plan my study week.',
+]
+
+function Breakdown() {
+  const [tasks, setTasks] = useState([])
+  const [taskId, setTaskId] = useState('')
+  const [result, setResult] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [saved, setSaved] = useState(false)
+
+  useEffect(() => {
+    api.tasks
+      .list()
+      .then((all) => {
+        const open = all.filter((t) => t.status !== 'done').sort((a, b) => b.priority_score - a.priority_score)
+        setTasks(open)
+        setTaskId(open[0]?.id ?? '')
+      })
+      .catch((e) => setError(e.message))
+  }, [])
+
+  async function run() {
+    setBusy(true)
+    setError(null)
+    setSaved(false)
+    try {
+      setResult(await api.ai.breakdown(taskId, false))
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function save() {
+    setBusy(true)
+    try {
+      await api.subtasks.add(result.task_id, result.subtasks.map((s) => ({ title: s.title, estimated_hours: s.estimated_hours })))
+      setSaved(true)
+    } catch (e) {
+      setError(e.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section className="panel space-y-3 p-4" aria-labelledby="bd-heading">
+      <h2 id="bd-heading" className="text-lg font-semibold">Break down a project</h2>
+      {tasks.length === 0 ? (
+        <p className="text-sm text-ink-soft">Add an open task first, then split it into smaller steps here.</p>
+      ) : (
+        <>
+          <label className="label" htmlFor="bd-task">Task</label>
+          <select id="bd-task" className="field" value={taskId} onChange={(e) => { setTaskId(e.target.value); setResult(null) }}>
+            {tasks.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+          </select>
+          <button type="button" className="btn-primary w-full" onClick={run} disabled={busy || !taskId}>
+            <Sparkles className="h-4 w-4" aria-hidden="true" /> {busy && !result ? 'Thinking...' : 'Suggest subtasks'}
+          </button>
+        </>
+      )}
+      <ErrorNote message={error} />
+      {result && (
+        <div className="space-y-2">
+          <ul className="space-y-1.5 text-sm">
+            {result.subtasks.map((s, i) => (
+              <li key={i} className="flex justify-between gap-2 rounded bg-paper px-2.5 py-1.5">
+                <span>{s.title}</span>
+                <span className="shrink-0 text-ink-mute">{fmtHours(s.estimated_hours)}</span>
+              </li>
+            ))}
+          </ul>
+          {result.tip && <p className="text-sm text-ink-soft">{result.tip}</p>}
+          {saved ? (
+            <p role="status" className="text-sm text-pine">Saved to the task's subtasks.</p>
+          ) : (
+            <button type="button" className="btn-ghost w-full" onClick={save} disabled={busy}>Save as subtasks</button>
+          )}
+        </div>
+      )}
+    </section>
+  )
+}
+
+export default function Assistant() {
+  const [messages, setMessages] = useState(null)
+  const [input, setInput] = useState('')
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState(null)
+  const endRef = useRef(null)
+
+  useEffect(() => {
+    api.ai.history().then(setMessages).catch((e) => { setError(e.message); setMessages([]) })
+  }, [])
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'end' })
+  }, [messages, sending])
+
+  async function send(text) {
+    const message = text.trim()
+    if (!message || sending || !messages) return
+    setError(null)
+    setSending(true)
+    setInput('')
+    setMessages((m) => [...m, { id: `local-${Date.now()}`, role: 'user', content: message }])
+    try {
+      const { reply } = await api.ai.chat(message)
+      setMessages((m) => [...m, { id: `reply-${Date.now()}`, role: 'assistant', content: reply }])
+    } catch (e) {
+      setMessages((m) => m.slice(0, -1))
+      setInput(message)
+      setError(e.message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  async function clear() {
+    if (!window.confirm('Clear this conversation?')) return
+    try {
+      await api.ai.clearHistory()
+      setMessages([])
+    } catch (e) {
+      setError(e.message)
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-bold">Assistant</h1>
+        {messages?.length > 0 && (
+          <button type="button" className="btn-ghost" onClick={clear}><Trash2 className="h-4 w-4" aria-hidden="true" /> Clear chat</button>
+        )}
+      </header>
+
+      <div className="grid gap-5 lg:grid-cols-3">
+        <section className="panel flex h-[70vh] flex-col lg:col-span-2" aria-label="Conversation">
+          <div className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
+            {!messages ? (
+              <Spinner label="Loading conversation" />
+            ) : messages.length === 0 ? (
+              <div>
+                <p className="font-display text-lg font-semibold">Ask about your schedule</p>
+                <p className="mt-1 text-sm text-ink-soft">Answers use your real tasks, classes and free time.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {SUGGESTIONS.map((s) => (
+                    <button key={s} type="button" className="btn-ghost text-left" onClick={() => send(s)}>{s}</button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              messages.map((m) => (
+                <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+                  <p className={`max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm leading-relaxed ${m.role === 'user' ? 'bg-brand text-white' : 'bg-paper text-ink'}`}>
+                    {m.content}
+                  </p>
+                </div>
+              ))
+            )}
+            {sending && <p className="text-sm text-ink-mute" role="status">Thinking...</p>}
+            <div ref={endRef} />
+          </div>
+          <div className="border-t border-paper-line p-3">
+            <ErrorNote message={error} />
+            <form
+              onSubmit={(e) => { e.preventDefault(); send(input) }}
+              className="mt-2 flex gap-2"
+            >
+              <input
+                className="field"
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                maxLength={2000}
+                placeholder="Ask about deadlines, free time, or study plans"
+                aria-label="Message"
+              />
+              <button type="submit" className="btn-primary" disabled={sending || !input.trim()} aria-label="Send message">
+                <SendHorizontal className="h-4 w-4" />
+              </button>
+            </form>
+          </div>
+        </section>
+
+        <Breakdown />
+      </div>
+    </div>
+  )
+}
