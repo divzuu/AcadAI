@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Trash2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../lib/api'
-import { WEEKDAYS } from '../lib/constants'
+import { MIN_PASSWORD_LENGTH, WEEKDAYS } from '../lib/constants'
 import { fmtTime } from '../lib/time'
 import { EmptyState, ErrorNote } from '../components/ui'
 
@@ -229,12 +229,72 @@ function ClassSchedule() {
   )
 }
 
+function PasswordForm() {
+  const { changePassword } = useAuth()
+  const [form, setForm] = useState({ current: '', next: '', confirm: '' })
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState(null)
+  const [saved, setSaved] = useState(false)
+  const set = (key) => (e) => {
+    setSaved(false)
+    setForm((f) => ({ ...f, [key]: e.target.value }))
+  }
+  const mismatch = form.confirm !== '' && form.confirm !== form.next
+
+  async function submit(e) {
+    e.preventDefault()
+    setError(null)
+    if (form.next.length < MIN_PASSWORD_LENGTH) {
+      return setError(`New password must be at least ${MIN_PASSWORD_LENGTH} characters.`)
+    }
+    if (form.next !== form.confirm) return setError('New passwords do not match.')
+    if (form.next === form.current) return setError('New password must be different from your current one.')
+    setBusy(true)
+    const { error: err } = await changePassword(form.current, form.next)
+    setBusy(false)
+    if (err) return setError(err.message)
+    setForm({ current: '', next: '', confirm: '' })
+    setSaved(true)
+  }
+
+  return (
+    <form onSubmit={submit} className="panel space-y-4 p-5">
+      <div>
+        <h2 className="text-xl font-semibold">Change password</h2>
+        <p className="text-sm text-ink-mute">Enter your current password to confirm it is you.</p>
+      </div>
+      <ErrorNote message={error} />
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div>
+          <label className="label" htmlFor="pw-current">Current password</label>
+          <input id="pw-current" type="password" className="field" required autoComplete="current-password" value={form.current} onChange={set('current')} />
+        </div>
+        <div>
+          <label className="label" htmlFor="pw-new">New password</label>
+          <input id="pw-new" type="password" className="field" required minLength={MIN_PASSWORD_LENGTH} autoComplete="new-password" value={form.next} onChange={set('next')} />
+          <p className="mt-1 text-xs text-ink-mute">At least {MIN_PASSWORD_LENGTH} characters.</p>
+        </div>
+        <div>
+          <label className="label" htmlFor="pw-confirm">Confirm new password</label>
+          <input id="pw-confirm" type="password" className="field" required autoComplete="new-password" aria-invalid={mismatch} value={form.confirm} onChange={set('confirm')} />
+          {mismatch && <p className="mt-1 text-xs text-pen">Passwords do not match.</p>}
+        </div>
+      </div>
+      <div className="flex items-center gap-3">
+        <button type="submit" className="btn-primary" disabled={busy}>Update password</button>
+        {saved && <span role="status" className="text-sm text-pine">Password updated</span>}
+      </div>
+    </form>
+  )
+}
+
 export default function Profile() {
   return (
     <div className="space-y-5">
       <h1 className="text-3xl font-bold">Profile</h1>
       <ProfileForm />
       <ClassSchedule />
+      <PasswordForm />
     </div>
   )
 }
