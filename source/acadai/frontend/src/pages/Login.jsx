@@ -1,13 +1,14 @@
 import { useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Link, Navigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { supabaseConfigured } from '../lib/supabase'
+import { MIN_PASSWORD_LENGTH } from '../lib/constants'
 import { ErrorNote } from '../components/ui'
 
 export default function Login() {
   const { session, signIn, signUp } = useAuth()
   const [mode, setMode] = useState('signin')
-  const [form, setForm] = useState({ name: '', email: '', password: '' })
+  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState(null)
@@ -18,9 +19,12 @@ export default function Login() {
 
   async function submit(e) {
     e.preventDefault()
-    setBusy(true)
     setError(null)
     setNotice(null)
+    if (signingUp && form.password !== form.confirm) {
+      return setError('Passwords do not match.')
+    }
+    setBusy(true)
     const { data, error: err } = signingUp
       ? await signUp(form.email.trim(), form.password, form.name.trim())
       : await signIn(form.email.trim(), form.password)
@@ -28,6 +32,7 @@ export default function Login() {
     if (err) return setError(err.message)
     if (signingUp && !data.session) {
       setNotice('Check your email to confirm your account, then sign in.')
+      setForm((f) => ({ ...f, confirm: '' }))
       setMode('signin')
     }
   }
@@ -69,19 +74,42 @@ export default function Login() {
               type="password"
               className="field"
               required
-              minLength={8}
+              minLength={MIN_PASSWORD_LENGTH}
               autoComplete={signingUp ? 'new-password' : 'current-password'}
               value={form.password}
               onChange={set('password')}
             />
-            {signingUp && <p className="mt-1 text-xs text-ink-mute">At least 8 characters.</p>}
+            {signingUp && <p className="mt-1 text-xs text-ink-mute">At least {MIN_PASSWORD_LENGTH} characters.</p>}
+            {!signingUp && (
+              <p className="mt-1 text-right text-sm">
+                <Link to="/forgot-password" className="font-semibold text-brand underline">Forgot password?</Link>
+              </p>
+            )}
           </div>
+          {signingUp && (
+            <div>
+              <label className="label" htmlFor="confirm">Confirm password</label>
+              <input
+                id="confirm"
+                type="password"
+                className="field"
+                required
+                autoComplete="new-password"
+                aria-invalid={form.confirm !== '' && form.confirm !== form.password}
+                value={form.confirm}
+                onChange={set('confirm')}
+              />
+              {form.confirm !== '' && form.confirm !== form.password && (
+                <p className="mt-1 text-xs text-pen">Passwords do not match.</p>
+              )}
+            </div>
+          )}
           <button type="submit" className="btn-primary w-full" disabled={busy || !supabaseConfigured}>
             {signingUp ? 'Create account' : 'Sign in'}
           </button>
           <p className="text-center text-sm text-ink-soft">
             {signingUp ? 'Already have an account?' : 'New to AcadAI?'}{' '}
-            <button type="button" className="font-semibold text-brand underline" onClick={() => { setMode(signingUp ? 'signin' : 'signup'); setError(null) }}>
+            <button type="button" className="font-semibold text-brand underline" onClick={() => { setMode(signingUp ? 'signin' : 'signup'); setError(null); setForm((f) => ({ ...f, confirm: '' })) }}>
               {signingUp ? 'Sign in' : 'Create an account'}
             </button>
           </p>

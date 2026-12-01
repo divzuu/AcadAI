@@ -48,7 +48,11 @@ AI-powered student schedule tracker and academic task organizer.
 
 ### 1. Supabase
 - Run `supabase/schema.sql`.
-- Authentication > URL Configuration: set Site URL to your Vercel URL and add `http://localhost:5173` as a redirect URL.
+- Authentication > URL Configuration: set Site URL to your Vercel URL and add redirect URLs for the password reset link:
+  `https://your-app.vercel.app/**` and `http://localhost:5173/**`. Without these, the "Forgot password?" email link will
+  not return to the app.
+- Password reset and sign-up confirmation emails use Supabase's built-in sender, which has a very low hourly limit.
+  Set up custom SMTP (Authentication > Emails > SMTP Settings) before real users rely on it.
 - Authentication > Providers > Email: keep "Confirm email" on or off as you prefer.
 - Copy from Project Settings > API: **Project URL** and **anon/publishable key**. If your project still uses the
   legacy JWT secret (HS256), also copy it; projects with asymmetric signing keys need no secret.

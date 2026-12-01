@@ -11,5 +11,6 @@ export const URGENCIES = [
   { value: 'high', label: 'High' },
   { value: 'critical', label: 'Critical' },
 ]
+export const MIN_PASSWORD_LENGTH = 8
 export const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']
 export const labelOf = (list, value) => list.find((i) => i.value === value)?.label ?? value

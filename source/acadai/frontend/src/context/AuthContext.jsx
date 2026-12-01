@@ -57,6 +57,22 @@ export function AuthProvider({ children }) {
       signUp: (email, password, fullName) =>
         supabase.auth.signUp({ email, password, options: { data: { full_name: fullName } } }),
       signOut: () => supabase.auth.signOut(),
+      // Emails a reset link. The link opens /reset-password with a short-lived recovery session.
+      requestPasswordReset: (email) =>
+        supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` }),
+      // Used on /reset-password (recovery session) to save the new password.
+      setNewPassword: (password) => supabase.auth.updateUser({ password }),
+      // Used from Profile: re-checks the current password, then saves the new one.
+      changePassword: async (currentPassword, newPassword) => {
+        const email = session?.user?.email
+        if (!email) return { error: new Error('You are not signed in.') }
+        const { error: verifyError } = await supabase.auth.signInWithPassword({ email, password: currentPassword })
+        if (verifyError) {
+          const wrong = verifyError.code === 'invalid_credentials' || /invalid login credentials/i.test(verifyError.message)
+          return { error: wrong ? new Error('Your current password is incorrect.') : verifyError }
+        }
+        return supabase.auth.updateUser({ password: newPassword })
+      },
       updateProfile: async (patch) => {
         const next = await api.profile.update(patch)
         setTimezone(next.timezone)
