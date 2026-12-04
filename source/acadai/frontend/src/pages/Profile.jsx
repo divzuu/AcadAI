@@ -25,7 +25,6 @@ function ProfileForm() {
     daily_study_hours: profile.daily_study_hours,
   })
   const [busy, setBusy] = useState(false)
-  const [editingId, setEditingId] = useState(null)
   const [error, setError] = useState(null)
   const [saved, setSaved] = useState(false)
   const set = (key) => (e) => {
@@ -117,6 +116,7 @@ function ClassSchedule() {
   const [classes, setClasses] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState({ title: '', course_code: '', days: [0], start_time: '09:00', end_time: '10:30', location: '' })
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const toggleDay = (day) => setForm((f) => ({
