@@ -116,8 +116,12 @@ function ClassSchedule() {
   const [classes, setClasses] = useState(null)
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
-  const [form, setForm] = useState({ title: '', course_code: '', day_of_week: 0, start_time: '09:00', end_time: '10:30', location: '' })
+  const [form, setForm] = useState({ title: '', course_code: '', days: [0], start_time: '09:00', end_time: '10:30', location: '' })
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
+  const toggleDay = (day) => setForm((f) => ({
+    ...f,
+    days: f.days.includes(day) ? f.days.filter((d) => d !== day) : [...f.days, day].sort((a, b) => a - b),
+  }))
 
   const load = useCallback(async () => {
     try {
@@ -135,15 +139,15 @@ function ClassSchedule() {
     setBusy(true)
     setError(null)
     try {
-      await api.classes.create({
+      await Promise.all(form.days.map((day) => api.classes.create({
         title: form.title.trim(),
         course_code: form.course_code.trim() || null,
-        day_of_week: Number(form.day_of_week),
+        day_of_week: day,
         start_time: form.start_time,
         end_time: form.end_time,
         location: form.location.trim() || null,
-      })
-      setForm((f) => ({ ...f, title: '', course_code: '', location: '' }))
+      })))
+      setForm((f) => ({ ...f, title: '', course_code: '', days: [0], location: '' }))
       await load()
     } catch (err) {
       setError(err.message)
@@ -178,12 +182,17 @@ function ClassSchedule() {
           <label className="label" htmlFor="c-code">Course code</label>
           <input id="c-code" className="field" maxLength={30} value={form.course_code} onChange={set('course_code')} placeholder="CS 201" />
         </div>
-        <div className="sm:col-span-2">
-          <label className="label" htmlFor="c-day">Day</label>
-          <select id="c-day" className="field" value={form.day_of_week} onChange={set('day_of_week')}>
-            {WEEKDAYS.map((d, i) => <option key={d} value={i}>{d}</option>)}
-          </select>
-        </div>
+        <fieldset className="sm:col-span-6">
+          <legend className="label">Days</legend>
+          <div className="flex flex-wrap gap-2">
+            {WEEKDAYS.map((day, i) => (
+              <label key={day} className={`cursor-pointer rounded-md border px-3 py-2 text-sm ${form.days.includes(i) ? 'border-pine bg-pine-tint text-pine' : 'border-paper-line'}`}>
+                <input className="sr-only" type="checkbox" checked={form.days.includes(i)} onChange={() => toggleDay(i)} />
+                {day}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         <div>
           <label className="label" htmlFor="c-start">Starts</label>
           <input id="c-start" className="field" type="time" required value={form.start_time} onChange={set('start_time')} />
@@ -197,7 +206,7 @@ function ClassSchedule() {
           <input id="c-loc" className="field" maxLength={120} value={form.location} onChange={set('location')} />
         </div>
         <div className="sm:col-span-6">
-          <button type="submit" className="btn-primary" disabled={busy}>Add class</button>
+          <button type="submit" className="btn-primary" disabled={busy || form.days.length === 0}>Add class</button>
         </div>
       </form>
 
