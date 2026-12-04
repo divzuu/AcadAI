@@ -8,7 +8,7 @@ import { ErrorNote } from '../components/ui'
 export default function Login() {
   const { session, signIn, signUp } = useAuth()
   const [mode, setMode] = useState('signin')
-  const [form, setForm] = useState({ name: '', email: '', password: '', confirm: '' })
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', password: '', confirm: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState(null)
@@ -28,7 +28,7 @@ export default function Login() {
     }
     setBusy(true)
     const { data, error: err } = signingUp
-      ? await signUp(form.email.trim(), form.password, form.name.trim())
+      ? await signUp(form.email.trim(), form.password, `${form.firstName.trim()} ${form.lastName.trim()}`.trim())
       : await signIn(form.email.trim(), form.password)
     setBusy(false)
     if (err) return setError(err.message)
@@ -61,8 +61,16 @@ export default function Login() {
           {notice && <p role="status" className="rounded-md bg-pine-tint px-3 py-2 text-sm text-pine">{notice}</p>}
           {signingUp && (
             <div>
-              <label className="label" htmlFor="name">Full name</label>
-              <input id="name" className="field" required maxLength={120} autoComplete="name" value={form.name} onChange={set('name')} />
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="label" htmlFor="first-name">First name</label>
+                  <input id="first-name" className="field" required maxLength={60} autoComplete="given-name" value={form.firstName} onChange={set('firstName')} />
+                </div>
+                <div>
+                  <label className="label" htmlFor="last-name">Last name</label>
+                  <input id="last-name" className="field" required maxLength={60} autoComplete="family-name" value={form.lastName} onChange={set('lastName')} />
+                </div>
+              </div>
             </div>
           )}
           <div>

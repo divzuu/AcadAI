@@ -15,7 +15,8 @@ function ProfileForm() {
     return all.includes(profile.timezone) ? all : [profile.timezone, ...all]
   }, [profile.timezone])
   const [form, setForm] = useState({
-    full_name: profile.full_name ?? '',
+    first_name: (profile.full_name ?? '').trim().split(/\s+/)[0] ?? '',
+    last_name: (profile.full_name ?? '').trim().split(/\s+/).slice(1).join(' '),
     program: profile.program ?? '',
     year_level: profile.year_level ?? '',
     timezone: profile.timezone,
@@ -37,7 +38,7 @@ function ProfileForm() {
     setError(null)
     try {
       await updateProfile({
-        full_name: form.full_name.trim(),
+        full_name: `${form.first_name.trim()} ${form.last_name.trim()}`.trim(),
         program: form.program.trim() || null,
         year_level: form.year_level === '' ? null : Number(form.year_level),
         timezone: form.timezone,
@@ -59,8 +60,12 @@ function ProfileForm() {
       <ErrorNote message={error} />
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <label className="label" htmlFor="p-name">Full name</label>
-          <input id="p-name" className="field" required maxLength={120} value={form.full_name} onChange={set('full_name')} />
+          <label className="label" htmlFor="p-first-name">First name</label>
+          <input id="p-first-name" className="field" required maxLength={60} autoComplete="given-name" value={form.first_name} onChange={set('first_name')} />
+        </div>
+        <div>
+          <label className="label" htmlFor="p-last-name">Last name</label>
+          <input id="p-last-name" className="field" required maxLength={60} autoComplete="family-name" value={form.last_name} onChange={set('last_name')} />
         </div>
         <div>
           <label className="label" htmlFor="p-prog">Program</label>
