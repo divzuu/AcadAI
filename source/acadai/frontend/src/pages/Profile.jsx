@@ -139,14 +139,22 @@ function ClassSchedule() {
     setBusy(true)
     setError(null)
     try {
-      await Promise.all(form.days.map((day) => api.classes.create({
+      const start = form.start_time
+      const end = form.end_time
+      const conflict = (classes || []).find((c) => form.days.includes(c.day_of_week)
+        && start < hhmm(c.end_time) && end > hhmm(c.start_time))
+      if (conflict) {
+        const day = WEEKDAYS[conflict.day_of_week]
+        throw new Error(`${day} already has a class scheduled from ${fmtTime(hhmm(conflict.start_time))} to ${fmtTime(hhmm(conflict.end_time))}. Choose another time or day.`)
+      }
+      for (const day of form.days) await api.classes.create({
         title: form.title.trim(),
         course_code: form.course_code.trim() || null,
         day_of_week: day,
         start_time: form.start_time,
         end_time: form.end_time,
         location: form.location.trim() || null,
-      })))
+      })
       setForm((f) => ({ ...f, title: '', course_code: '', days: [0], location: '' }))
       await load()
     } catch (err) {
