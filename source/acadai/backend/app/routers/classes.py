@@ -26,6 +26,21 @@ async def create_class(
     return ClassRow.model_validate(rows[0])
 
 
+@router.patch("/{class_id}", response_model=ClassRow)
+async def update_class(
+    class_id: UUID,
+    body: ClassCreate,
+    user: CurrentUser = Depends(get_current_user),
+    db: SupabaseREST = Depends(get_db),
+):
+    rows = await db.update(
+        "class_schedules", user.token, {"id": str(class_id)}, body.model_dump(mode="json")
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Class not found")
+    return ClassRow.model_validate(rows[0])
+
+
 @router.delete("/{class_id}", status_code=204)
 async def delete_class(
     class_id: UUID, user: CurrentUser = Depends(get_current_user), db: SupabaseREST = Depends(get_db)

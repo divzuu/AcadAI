@@ -68,6 +68,7 @@ export const api = {
   classes: {
     list: () => request('/api/classes'),
     create: (c) => request('/api/classes', { method: 'POST', body: c }),
+    update: (id, c) => request(`/api/classes/${id}`, { method: 'PATCH', body: c }),
     remove: (id) => request(`/api/classes/${id}`, { method: 'DELETE' }),
   },
   schedule: (start, end) => request('/api/schedule', { params: { start, end } }),

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Trash2 } from 'lucide-react'
+import { Pencil, Trash2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import { api } from '../lib/api'
 import { MIN_PASSWORD_LENGTH, WEEKDAYS } from '../lib/constants'
@@ -25,6 +25,7 @@ function ProfileForm() {
     daily_study_hours: profile.daily_study_hours,
   })
   const [busy, setBusy] = useState(false)
+  const [editingId, setEditingId] = useState(null)
   const [error, setError] = useState(null)
   const [saved, setSaved] = useState(false)
   const set = (key) => (e) => {
@@ -164,6 +165,39 @@ function ClassSchedule() {
     }
   }
 
+  function edit(c) {
+    setError(null)
+    setEditingId(c.id)
+    setForm({ title: c.title, course_code: c.course_code || '', days: [c.day_of_week], start_time: hhmm(c.start_time), end_time: hhmm(c.end_time), location: c.location || '' })
+  }
+
+  function cancelEdit() {
+    setEditingId(null)
+    setForm({ title: '', course_code: '', days: [0], start_time: '09:00', end_time: '10:30', location: '' })
+  }
+
+  async function saveEdit(e) {
+    e.preventDefault()
+    const [day] = form.days
+    setBusy(true)
+    setError(null)
+    try {
+      const conflict = (classes || []).find((c) => c.id !== editingId && c.day_of_week === day
+        && form.start_time < hhmm(c.end_time) && form.end_time > hhmm(c.start_time))
+      if (conflict) throw new Error(`${WEEKDAYS[day]} already has a class scheduled from ${fmtTime(hhmm(conflict.start_time))} to ${fmtTime(hhmm(conflict.end_time))}. Choose another time or day.`)
+      await api.classes.update(editingId, {
+        title: form.title.trim(), course_code: form.course_code.trim() || null, day_of_week: day,
+        start_time: form.start_time, end_time: form.end_time, location: form.location.trim() || null,
+      })
+      cancelEdit()
+      await load()
+    } catch (err) {
+      setError(err.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function remove(c) {
     try {
       await api.classes.remove(c.id)
@@ -181,7 +215,7 @@ function ClassSchedule() {
       </div>
       <ErrorNote message={error} />
 
-      <form onSubmit={add} className="grid gap-3 rounded-md bg-paper p-3 sm:grid-cols-6">
+      <form onSubmit={editingId ? saveEdit : add} className="grid gap-3 rounded-md bg-paper p-3 sm:grid-cols-6">
         <div className="sm:col-span-3">
           <label className="label" htmlFor="c-title">Class</label>
           <input id="c-title" className="field" required maxLength={120} value={form.title} onChange={set('title')} placeholder="Data Structures" />
@@ -214,7 +248,8 @@ function ClassSchedule() {
           <input id="c-loc" className="field" maxLength={120} value={form.location} onChange={set('location')} />
         </div>
         <div className="sm:col-span-6">
-          <button type="submit" className="btn-primary" disabled={busy || form.days.length === 0}>Add class</button>
+          <button type="submit" className="btn-primary" disabled={busy || form.days.length === 0}>{editingId ? 'Save changes' : 'Add class'}</button>
+          {editingId && <button type="button" className="btn-ghost" onClick={cancelEdit} disabled={busy}>Cancel</button>}
         </div>
       </form>
 
@@ -236,6 +271,9 @@ function ClassSchedule() {
                         <strong>{c.course_code ? `${c.course_code} ` : ''}{c.title}</strong>
                         {c.location && <span className="text-ink-mute"> in {c.location}</span>}
                       </span>
+                      <button type="button" onClick={() => edit(c)} className="rounded p-1.5 text-ink-mute hover:bg-paper" aria-label={`Edit ${c.title}`}>
+                        <Pencil className="h-4 w-4" />
+                      </button>
                       <button type="button" onClick={() => remove(c)} className="rounded p-1.5 text-ink-mute hover:bg-pen-tint hover:text-pen" aria-label={`Delete ${c.title}`}>
                         <Trash2 className="h-4 w-4" />
                       </button>
