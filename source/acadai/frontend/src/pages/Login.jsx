@@ -12,6 +12,8 @@ export default function Login() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const [notice, setNotice] = useState(null)
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
 
   if (session) return <Navigate to="/" replace />
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
@@ -69,16 +71,19 @@ export default function Login() {
           </div>
           <div>
             <label className="label" htmlFor="password">Password</label>
+            <div className="relative">
             <input
               id="password"
-              type="password"
-              className="field"
+              type={showPassword ? 'text' : 'password'}
+              className="field pr-16"
               required
               minLength={MIN_PASSWORD_LENGTH}
               autoComplete={signingUp ? 'new-password' : 'current-password'}
               value={form.password}
               onChange={set('password')}
             />
+            <button type="button" className="absolute inset-y-0 right-3 text-sm font-semibold text-brand" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword}>{showPassword ? 'Hide' : 'Show'}</button>
+            </div>
             {signingUp && <p className="mt-1 text-xs text-ink-mute">At least {MIN_PASSWORD_LENGTH} characters.</p>}
             {!signingUp && (
               <p className="mt-1 text-right text-sm">
@@ -89,16 +94,19 @@ export default function Login() {
           {signingUp && (
             <div>
               <label className="label" htmlFor="confirm">Confirm password</label>
+              <div className="relative">
               <input
                 id="confirm"
-                type="password"
-                className="field"
+                type={showConfirm ? 'text' : 'password'}
+                className="field pr-16"
                 required
                 autoComplete="new-password"
                 aria-invalid={form.confirm !== '' && form.confirm !== form.password}
                 value={form.confirm}
                 onChange={set('confirm')}
               />
+              <button type="button" className="absolute inset-y-0 right-3 text-sm font-semibold text-brand" onClick={() => setShowConfirm((v) => !v)} aria-label={showConfirm ? 'Hide confirm password' : 'Show confirm password'} aria-pressed={showConfirm}>{showConfirm ? 'Hide' : 'Show'}</button>
+              </div>
               {form.confirm !== '' && form.confirm !== form.password && (
                 <p className="mt-1 text-xs text-pen">Passwords do not match.</p>
               )}
