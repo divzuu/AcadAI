@@ -21,6 +21,7 @@ Category = Literal["assignment", "project", "quiz", "exam", "other"]
 Urgency = Literal["low", "medium", "high", "critical"]
 Status = Literal["todo", "in_progress", "done"]
 Severity = Literal["low", "medium", "high"]
+Semester = Literal["1st", "2nd", "mid_year"]
 
 
 # --------------------------------------------------------------------------- profile
@@ -83,6 +84,15 @@ class ClassCreate(BaseModel):
     start_time: time
     end_time: time
     location: str | None = Field(None, max_length=120)
+    semester: Semester
+    year_level: int = Field(ge=1, le=10)
+
+    @field_validator("semester", mode="before")
+    @classmethod
+    def _normalize_semester(cls, value):
+        if isinstance(value, str) and value.strip().casefold() == "mid year":
+            return "mid_year"
+        return value
 
     @model_validator(mode="after")
     def _order(self) -> ClassCreate:
@@ -101,6 +111,15 @@ class ClassRow(BaseModel):
     start_time: time
     end_time: time
     location: str | None = None
+    semester: Semester = "1st"
+    year_level: int = 1
+
+    @field_validator("semester", mode="before")
+    @classmethod
+    def _normalize_semester(cls, value):
+        if isinstance(value, str) and value.strip().casefold() == "mid year":
+            return "mid_year"
+        return value
 
 
 # --------------------------------------------------------------------------- tasks
@@ -141,8 +160,17 @@ class TaskCreate(BaseModel):
     category: Category = "assignment"
     urgency: Urgency = "medium"
     course: str | None = Field(None, max_length=60)
+    semester: Semester | None = None
+    year_level: int | None = Field(None, ge=1, le=10)
     due_at: AwareDatetime
     estimated_hours: float = Field(2.0, gt=0, le=200)
+
+    @field_validator("semester", mode="before")
+    @classmethod
+    def _normalize_semester(cls, value):
+        if isinstance(value, str) and value.strip().casefold() == "mid year":
+            return "mid_year"
+        return value
 
 
 class TaskUpdate(BaseModel):
@@ -153,9 +181,18 @@ class TaskUpdate(BaseModel):
     category: Category | None = None
     urgency: Urgency | None = None
     course: str | None = Field(None, max_length=60)
+    semester: Semester | None = None
+    year_level: int | None = Field(None, ge=1, le=10)
     due_at: AwareDatetime | None = None
     estimated_hours: float | None = Field(None, gt=0, le=200)
     status: Status | None = None
+
+    @field_validator("semester", mode="before")
+    @classmethod
+    def _normalize_semester(cls, value):
+        if isinstance(value, str) and value.strip().casefold() == "mid year":
+            return "mid_year"
+        return value
 
 
 class TaskRow(BaseModel):
@@ -167,6 +204,8 @@ class TaskRow(BaseModel):
     category: Category = "assignment"
     urgency: Urgency = "medium"
     course: str | None = None
+    semester: Semester | None = None
+    year_level: int | None = None
     due_at: AwareDatetime
     estimated_hours: float = 2.0
     status: Status = "todo"
@@ -221,6 +260,8 @@ class ScheduleEvent(BaseModel):
     category: Category | None = None
     urgency: Urgency | None = None
     status: Status | None = None
+    semester: Semester | None = None
+    year_level: int | None = None
 
     @computed_field  # type: ignore[prop-decorator]
     @property

@@ -48,6 +48,7 @@ BREAKDOWN_SYSTEM = f"""You break an academic task into smaller, concrete subtask
 
 Constraints:
 - 4 to 8 subtasks in a sensible working order, each starting with a verb, at most 80 characters.
+- Do not repeat, rephrase, or suggest a near-duplicate of any existing subtasks in the task context.
 - estimated_hours per subtask between 0.25 and 8; the total should be close to the task's estimated hours.
 - tip: one sentence of practical advice for this specific task.
 - {DATA_RULE}

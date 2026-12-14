@@ -117,6 +117,8 @@ function ClassSchedule() {
   const [error, setError] = useState(null)
   const [busy, setBusy] = useState(false)
   const [editingId, setEditingId] = useState(null)
+  const [semester, setSemester] = useState('1st')
+  const [yearLevel, setYearLevel] = useState(1)
   const [form, setForm] = useState({ title: '', course_code: '', days: [0], start_time: '09:00', end_time: '10:30', location: '' })
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
   const toggleDay = (day) => setForm((f) => ({
@@ -142,7 +144,7 @@ function ClassSchedule() {
     try {
       const start = form.start_time
       const end = form.end_time
-      const conflict = (classes || []).find((c) => form.days.includes(c.day_of_week)
+      const conflict = (classes || []).find((c) => c.semester === semester && c.year_level === Number(yearLevel) && form.days.includes(c.day_of_week)
         && start < hhmm(c.end_time) && end > hhmm(c.start_time))
       if (conflict) {
         const day = WEEKDAYS[conflict.day_of_week]
@@ -151,6 +153,8 @@ function ClassSchedule() {
       for (const day of form.days) await api.classes.create({
         title: form.title.trim(),
         course_code: form.course_code.trim() || null,
+        semester,
+        year_level: Number(yearLevel),
         day_of_week: day,
         start_time: form.start_time,
         end_time: form.end_time,
@@ -168,6 +172,7 @@ function ClassSchedule() {
   function edit(c) {
     setError(null)
     setEditingId(c.id)
+    setSemester(c.semester || '1st'); setYearLevel(c.year_level || 1)
     setForm({ title: c.title, course_code: c.course_code || '', days: [c.day_of_week], start_time: hhmm(c.start_time), end_time: hhmm(c.end_time), location: c.location || '' })
   }
 
@@ -182,11 +187,11 @@ function ClassSchedule() {
     setBusy(true)
     setError(null)
     try {
-      const conflict = (classes || []).find((c) => c.id !== editingId && c.day_of_week === day
+      const conflict = (classes || []).find((c) => c.id !== editingId && c.semester === semester && c.year_level === Number(yearLevel) && c.day_of_week === day
         && form.start_time < hhmm(c.end_time) && form.end_time > hhmm(c.start_time))
       if (conflict) throw new Error(`${WEEKDAYS[day]} already has a class scheduled from ${fmtTime(hhmm(conflict.start_time))} to ${fmtTime(hhmm(conflict.end_time))}. Choose another time or day.`)
       await api.classes.update(editingId, {
-        title: form.title.trim(), course_code: form.course_code.trim() || null, day_of_week: day,
+        title: form.title.trim(), course_code: form.course_code.trim() || null, semester, year_level: Number(yearLevel), day_of_week: day,
         start_time: form.start_time, end_time: form.end_time, location: form.location.trim() || null,
       })
       cancelEdit()
@@ -207,6 +212,11 @@ function ClassSchedule() {
     }
   }
 
+  async function clearSemester() {
+    if (!window.confirm(`Clear all classes in ${semester} Semester, Year ${yearLevel}? This cannot be undone.`)) return
+    try { await api.classes.clearSemester(semester, yearLevel); setEditingId(null); await load() } catch (err) { setError(err.message) }
+  }
+
   return (
     <section className="panel space-y-4 p-5">
       <div>
@@ -214,6 +224,12 @@ function ClassSchedule() {
         <p className="text-sm text-ink-mute">Weekly meetings repeat on the calendar and count as busy time.</p>
       </div>
       <ErrorNote message={error} />
+
+      <div className="flex flex-wrap items-end gap-3">
+        <div><label className="label" htmlFor="c-semester">Semester</label><select id="c-semester" className="field" value={semester} onChange={e => setSemester(e.target.value)}><option value="1st">1st Semester</option><option value="2nd">2nd Semester</option><option value="mid_year">Mid Year</option></select></div>
+        <div><label className="label" htmlFor="c-year">Year level</label><select id="c-year" className="field" value={yearLevel} onChange={e => setYearLevel(Number(e.target.value))}>{[1,2,3,4,5,6,7,8,9,10].map(y => <option key={y} value={y}>Year {y}</option>)}</select></div>
+        <button type="button" className="btn-ghost text-pen" onClick={clearSemester}>Clear schedule</button>
+      </div>
 
       <form onSubmit={editingId ? saveEdit : add} className="grid gap-3 rounded-md bg-paper p-3 sm:grid-cols-6">
         <div className="sm:col-span-3">
@@ -256,33 +272,30 @@ function ClassSchedule() {
       {!classes ? null : classes.length === 0 ? (
         <EmptyState title="No classes added">Add your weekly classes so the calendar can flag overlaps and free time.</EmptyState>
       ) : (
-        <div className="space-y-3">
-          {WEEKDAYS.map((day, i) => {
-            const todays = classes.filter((c) => c.day_of_week === i)
-            if (!todays.length) return null
-            return (
-              <div key={day}>
-                <h3 className="text-sm font-semibold text-ink-soft">{day}</h3>
-                <ul className="mt-1 divide-y divide-paper-line rounded-md border border-paper-line">
-                  {todays.map((c) => (
-                    <li key={c.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-                      <span className="w-36 shrink-0 text-ink-soft">{fmtTime(hhmm(c.start_time))} to {fmtTime(hhmm(c.end_time))}</span>
-                      <span className="min-w-0 flex-1 truncate">
-                        <strong>{c.course_code ? `${c.course_code} ` : ''}{c.title}</strong>
-                        {c.location && <span className="text-ink-mute"> in {c.location}</span>}
-                      </span>
-                      <button type="button" onClick={() => edit(c)} className="rounded p-1.5 text-ink-mute hover:bg-paper" aria-label={`Edit ${c.title}`}>
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button type="button" onClick={() => remove(c)} className="rounded p-1.5 text-ink-mute hover:bg-pen-tint hover:text-pen" aria-label={`Delete ${c.title}`}>
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+        <div className="space-y-4">
+          {['1st', '2nd', 'mid_year'].map((term) => {
+            const termClasses = classes.filter(c => (c.semester || '1st') === term)
+            const years = [...new Set(termClasses.map(c => Number(c.year_level) || 1))].sort((a, b) => a - b)
+            return <section key={term} className="rounded-md border border-paper-line p-3">
+            <h3 className="mb-2 font-semibold">{{ '1st': '1st Semester', '2nd': '2nd Semester', mid_year: 'Mid Year' }[term]}</h3>
+            {years.map(year => <div key={year} className="mb-3">
+            <h4 className="mb-2 text-sm font-medium text-ink-soft">Year {year}</h4>
+            {WEEKDAYS.map((day, i) => {
+              const todays = termClasses.filter(c => (Number(c.year_level) || 1) === year && c.day_of_week === i)
+              if (!todays.length) return null
+              return <div key={day} className="mb-2">
+                <h4 className="text-sm font-semibold text-ink-soft">{day}</h4>
+                <ul className="mt-1 divide-y divide-paper-line rounded-md border border-paper-line">{todays.map(c => <li key={c.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                  <span className="w-36 shrink-0 text-ink-soft">{fmtTime(hhmm(c.start_time))} to {fmtTime(hhmm(c.end_time))}</span>
+                  <span className="min-w-0 flex-1 truncate"><strong>{c.course_code ? `${c.course_code} ` : ''}{c.title}</strong>{c.location && <span className="text-ink-mute"> in {c.location}</span>}</span>
+                  <button type="button" onClick={() => edit(c)} className="rounded p-1.5 text-ink-mute hover:bg-paper" aria-label={`Edit ${c.title}`}><Pencil className="h-4 w-4" /></button>
+                  <button type="button" onClick={() => remove(c)} className="rounded p-1.5 text-ink-mute hover:bg-pen-tint hover:text-pen" aria-label={`Delete ${c.title}`}><Trash2 className="h-4 w-4" /></button>
+                </li>)}</ul>
               </div>
-            )
-          })}
+            })}
+            </div>)}
+            {!termClasses.length && <p className="text-sm text-ink-mute">No classes in this semester.</p>}
+          </section>})}
         </div>
       )}
     </section>

@@ -17,6 +17,16 @@ async def list_classes(user: CurrentUser = Depends(get_current_user), db: Supaba
     return [ClassRow.model_validate(r) for r in rows]
 
 
+@router.delete("/semester/{semester}/{year_level}", status_code=204)
+async def clear_semester(semester: str, year_level: int, user: CurrentUser = Depends(get_current_user), db: SupabaseREST = Depends(get_db)):
+    if semester not in ("1st", "2nd", "mid_year"):
+        raise HTTPException(status_code=422, detail="Semester must be 1st, 2nd, or mid year")
+    if not 1 <= year_level <= 10:
+        raise HTTPException(status_code=422, detail="Year level must be between 1 and 10")
+    await db.delete("class_schedules", user.token, {"semester": semester, "year_level": str(year_level)})
+    return Response(status_code=204)
+
+
 @router.post("", response_model=ClassRow, status_code=201)
 async def create_class(
     body: ClassCreate, user: CurrentUser = Depends(get_current_user), db: SupabaseREST = Depends(get_db)

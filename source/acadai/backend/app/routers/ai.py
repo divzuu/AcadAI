@@ -178,17 +178,31 @@ async def breakdown(
 
     context = task_brief(task, score_task(task, now, profile.daily_study_hours), profile.tz)
     context["description"] = task.description
+    context["existing_subtasks"] = [s.title for s in task.subtasks]
     prompt = "Task to break down (JSON):\n" + prompts.dump(context)
     try:
         ai = await ollama.generate_json(system=prompts.BREAKDOWN_SYSTEM, prompt=prompt, schema=AIBreakdown)
     except OllamaError as exc:
         raise _inference_http_error(exc) from exc
 
-    cleaned = [
-        AISubtask(title=s.title.strip()[:200], estimated_hours=min(max(s.estimated_hours, 0.25), 40.0))
-        for s in ai.subtasks
-        if s.title.strip()
-    ][:12]
+    import re
+    from difflib import SequenceMatcher
+
+    def normalized(value: str) -> str:
+        return re.sub(r"\s+", " ", value.casefold()).strip()
+
+    existing = [normalized(s.title) for s in task.subtasks]
+    cleaned = []
+    seen = set(existing)
+    for s in ai.subtasks:
+        title = s.title.strip()[:200]
+        key = normalized(title)
+        if not key or key in seen or any(SequenceMatcher(None, key, prior).ratio() >= 0.88 for prior in seen):
+            continue
+        seen.add(key)
+        cleaned.append(AISubtask(title=title, estimated_hours=min(max(s.estimated_hours, 0.25), 40.0)))
+        if len(cleaned) >= 12:
+            break
     if not cleaned:
         raise HTTPException(status_code=502, detail="The AI could not produce subtasks for this task.")
 

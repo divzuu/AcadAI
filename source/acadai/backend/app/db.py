@@ -47,7 +47,7 @@ class SupabaseREST:
                 headers=self._headers(token, prefer),
             )
         except httpx.HTTPError as exc:
-            log.error("Supabase request failed: %s", exc)
+            log.error("Supabase %s request to %s failed (%s): %r", method, table, type(exc).__name__, exc)
             raise HTTPException(status_code=502, detail="Database is unreachable") from exc
         if resp.is_success:
             return resp.json() if resp.content else []
