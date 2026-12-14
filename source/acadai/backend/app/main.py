@@ -17,7 +17,7 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with httpx.AsyncClient(timeout=httpx.Timeout(15.0)) as client:
+    async with httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=15.0)) as client:
         app.state.db = SupabaseREST(settings.supabase_url, settings.supabase_anon_key, client)
         async with httpx.AsyncClient(timeout=settings.ollama_timeout_seconds, trust_env=False) as ai_client:
             app.state.ollama = OllamaService(

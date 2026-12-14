@@ -13,7 +13,7 @@ class Settings(BaseSettings):
     supabase_jwt_secret: str | None = None
 
     ollama_base_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = "acadai_4b_v8:latest"
+    ollama_model: str = "acadai-4b_v8"
     ollama_timeout_seconds: float = Field(default=120, gt=0, le=150)
     ollama_num_ctx: int = Field(default=8192, ge=2048)
     ollama_num_predict: int = Field(default=1024, ge=128)

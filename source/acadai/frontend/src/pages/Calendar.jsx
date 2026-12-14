@@ -36,8 +36,11 @@ function step(view, cursor, dir) {
   return shiftMonth(cursor, dir)
 }
 
-const eventLabel = (e) =>
-  e.kind === 'deadline' ? `Due ${fmtTime(e.start_time)}: ${e.title}` : `${fmtTime(e.start_time)} ${e.course ? `${e.course} ` : ''}${e.title}`
+const eventLabel = (e) => {
+  const semester = e.semester === 'mid_year' ? 'Mid Year' : e.semester ? `${e.semester} Semester` : ''
+  const period = semester ? `, ${semester}${e.year_level ? `, Year ${e.year_level}` : ''}` : ''
+  return e.kind === 'deadline' ? `Due ${fmtTime(e.start_time)}: ${e.title}${period}` : `${fmtTime(e.start_time)} ${e.course ? `${e.course} ` : ''}${e.title}${period}`
+}
 
 function Chip({ event, flagged, compact }) {
   return (
@@ -95,7 +98,7 @@ function DayView({ data, day, flagged }) {
               className={`absolute inset-x-1 overflow-hidden rounded border-l-4 px-2 py-0.5 text-xs ${KIND_STYLE[e.kind]} ${e.status === 'done' ? 'opacity-50' : ''} ${flagged.has(e.id) ? 'ring-2 ring-pen' : ''}`}
               style={{ top, height }}
             >
-              <p className="truncate font-semibold">{e.kind === 'deadline' ? `Due: ${e.title}` : `${e.course ? `${e.course} ` : ''}${e.title}`}</p>
+              <p className="truncate font-semibold" title={eventLabel(e)}>{e.kind === 'deadline' ? `Due: ${e.title}` : `${e.course ? `${e.course} ` : ''}${e.title}`}</p>
               {height > 34 && (
                 <p className="truncate">{fmtTime(e.start_time)} to {fmtTime(e.end_time)}{e.location ? `, ${e.location}` : ''}</p>
               )}

@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { api } from '../lib/api'
 import { CATEGORIES, URGENCIES } from '../lib/constants'
 import { addDays, getTimezone, isoToWall, todayStr, wallToIso } from '../lib/time'
 import { ErrorNote } from './ui'
@@ -7,6 +9,8 @@ export default function TaskForm({ task, onSave, onCancel }) {
   const [form, setForm] = useState(() => ({
     title: task?.title ?? '',
     course: task?.course ?? '',
+    semester: task?.semester ?? '1st',
+    year_level: task?.year_level ?? '',
     category: task?.category ?? 'assignment',
     urgency: task?.urgency ?? 'medium',
     due: task ? isoToWall(task.due_at) : `${addDays(todayStr(), 1)}T23:59`,
@@ -15,6 +19,12 @@ export default function TaskForm({ task, onSave, onCancel }) {
   }))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
+  const [classes, setClasses] = useState([])
+  useEffect(() => { api.classes.list().then(setClasses).catch(() => setClasses([])) }, [])
+  const courses = useMemo(() => [...new Map(classes.filter(c => c.semester === form.semester).map(c => {
+    const value = c.course_code || c.title
+    return [value, { value, label: c.course_code ? `${c.course_code} — ${c.title}` : c.title, year_level: c.year_level }]
+  })).values()], [classes, form.semester])
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }))
 
   async function submit(e) {
@@ -25,6 +35,8 @@ export default function TaskForm({ task, onSave, onCancel }) {
       await onSave({
         title: form.title.trim(),
         course: form.course.trim() || null,
+        semester: form.course ? form.semester : null,
+        year_level: form.course && form.year_level ? Number(form.year_level) : null,
         category: form.category,
         urgency: form.urgency,
         due_at: wallToIso(form.due),
@@ -60,8 +72,22 @@ export default function TaskForm({ task, onSave, onCancel }) {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
+          <label className="label" htmlFor="t-semester">Semester</label>
+          <select id="t-semester" className="field" value={form.semester} onChange={(e) => setForm(f => ({ ...f, semester: e.target.value, course: '' }))}>
+            <option value="1st">1st Semester</option><option value="2nd">2nd Semester</option><option value="mid_year">Mid Year</option>
+          </select>
+        </div>
+        <div>
           <label className="label" htmlFor="t-course">Course</label>
-          <input id="t-course" className="field" maxLength={60} value={form.course} onChange={set('course')} placeholder="CS 101" />
+          <select id="t-course" className="field" value={form.course} onChange={(e) => {
+            const course = courses.find(c => c.value === e.target.value)
+            setForm(f => ({ ...f, course: e.target.value, year_level: course?.year_level ?? '' }))
+          }}>
+            <option value="">No course</option>
+            {form.course && !courses.some(c => c.value === form.course) && <option value={form.course}>{form.course} (existing task)</option>}
+            {courses.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+          </select>
+          {courses.length === 0 && <p className="mt-1 text-xs text-ink-mute">No courses for this semester. Add classes in <Link className="underline" to="/profile">Profile → Class Schedule</Link>.</p>}
         </div>
         <div>
           <label className="label" htmlFor="t-hours">Estimated hours</label>

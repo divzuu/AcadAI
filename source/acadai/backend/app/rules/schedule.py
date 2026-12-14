@@ -74,6 +74,8 @@ def build_events(
                         end=datetime.combine(day, c.end_time),
                         course=c.course_code,
                         location=c.location,
+                        semester=c.semester,
+                        year_level=c.year_level,
                     )
                 )
     for t in tasks:
@@ -96,6 +98,8 @@ def build_events(
                 category=t.category,
                 urgency=t.urgency,
                 status=t.status,
+                semester=t.semester,
+                year_level=t.year_level,
             )
         )
     events.sort(key=lambda e: (e.start, e.end))

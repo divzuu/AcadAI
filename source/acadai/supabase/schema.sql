@@ -69,6 +69,8 @@ create table if not exists public.class_schedules (
   start_time  time not null,
   end_time    time not null,
   location    text check (char_length(location) <= 120),
+  semester    text not null default '1st' check (semester in ('1st', '2nd', 'mid_year')),
+  year_level  smallint not null default 1 check (year_level between 1 and 10),
   created_at  timestamptz not null default now(),
   constraint class_schedules_time_order check (end_time > start_time)
 );
@@ -85,6 +87,8 @@ create table if not exists public.tasks (
   urgency         text not null default 'medium'
                     check (urgency in ('low', 'medium', 'high', 'critical')),
   course          text check (char_length(course) <= 60),
+  semester        text check (semester is null or semester in ('1st', '2nd', 'mid_year')),
+  year_level      smallint check (year_level is null or year_level between 1 and 10),
   due_at          timestamptz not null,
   estimated_hours numeric(5,2) not null default 2 check (estimated_hours > 0 and estimated_hours <= 200),
   status          text not null default 'todo' check (status in ('todo', 'in_progress', 'done')),
@@ -94,6 +98,12 @@ create table if not exists public.tasks (
 );
 create index if not exists tasks_user_due_idx    on public.tasks (user_id, due_at);
 create index if not exists tasks_user_status_idx on public.tasks (user_id, status);
+
+-- Safe upgrades for databases created from earlier schema versions.
+alter table public.class_schedules add column if not exists semester text not null default '1st';
+alter table public.class_schedules add column if not exists year_level smallint not null default 1;
+alter table public.tasks add column if not exists semester text;
+alter table public.tasks add column if not exists year_level smallint;
 
 drop trigger if exists tasks_updated_at on public.tasks;
 create trigger tasks_updated_at before update on public.tasks
