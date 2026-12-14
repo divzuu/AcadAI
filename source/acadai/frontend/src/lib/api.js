@@ -31,7 +31,7 @@ async function request(path, { method = 'GET', body, params } = {}) {
   try {
     res = await fetch(url, {
       method,
-      signal: AbortSignal.timeout(60000),
+      signal: AbortSignal.timeout(path.startsWith('/api/ai/') ? 180000 : 60000),
       headers: {
         Authorization: `Bearer ${session.access_token}`,
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Check, ChevronDown, ChevronRight, Pencil, Sparkles, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { CATEGORIES, URGENCIES, labelOf } from '../lib/constants'
-import { fmtDateTime, fmtHours } from '../lib/time'
+import { fmtDateTime, fmtHours, fmtSubtaskDuration } from '../lib/time'
 import { Badge, ErrorNote } from './ui'
 
 export default function TaskItem({ task, onChange, onEdit }) {
@@ -102,7 +102,7 @@ export default function TaskItem({ task, onChange, onEdit }) {
                     aria-label={s.title}
                   />
                   <span className={`flex-1 ${s.is_done ? 'text-ink-mute line-through' : ''}`}>{s.title}</span>
-                  {s.estimated_hours && <span className="text-ink-mute">{fmtHours(s.estimated_hours)}</span>}
+                  {s.estimated_hours != null && <span className="shrink-0 text-ink-mute">{fmtSubtaskDuration(s.estimated_hours)}</span>}
                   <button type="button" onClick={() => run(() => api.subtasks.remove(s.id))} className="rounded p-1 text-ink-mute hover:text-pen" aria-label={`Remove ${s.title}`}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </button>

@@ -7,7 +7,7 @@ from ..models import DashboardOut, ScheduleOut
 from ..rules.analytics import category_breakdown, completion_series, compute_metrics
 from ..rules.schedule import analyze
 from ..security import CurrentUser, get_current_user
-from ..services.planner import build_plan, to_task_out
+from ..services.planner import build_plan, build_study_plan, to_task_out
 from ..services.snapshot import load_snapshot
 
 router = APIRouter(prefix="/api", tags=["schedule"])
@@ -78,4 +78,5 @@ async def get_dashboard(user: CurrentUser = Depends(get_current_user), db: Supab
         daily_load=[d for d in analysis.daily_load if d.date < today + timedelta(days=14)],
         completion_series=completion_series(snap.tasks, snap.tz, today),
         by_category=category_breakdown(snap.tasks),
+        study_plan=build_study_plan(plan),
     )

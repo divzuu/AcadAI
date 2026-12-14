@@ -103,3 +103,5 @@ export const toMinutes = (hhmm) => {
   return h * 60 + m
 }
 export const fmtHours = (h) => `${Math.round(h * 10) / 10} h`
+export const fmtSubtaskDuration = (hours) =>
+  hours < 1 ? `${Math.round(hours * 60)} min` : fmtHours(hours)

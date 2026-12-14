@@ -1,0 +1,12 @@
+1. Start Ollama
+
+Open the Ollama desktop app. Run ollama list and check that acadai-4b_v8:latest is installed. The tag should match OLLAMA_MODEL in backend/.env.
+
+2. Start the backend
+cd backend
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+3. Start the frontend
+
+In a second terminal opened at the acadai project folder:
+cd frontend
+npm.cmd run dev

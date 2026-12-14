@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import get_settings
 from .db import SupabaseREST
 from .routers import ai, classes, profile, schedule, tasks
-from .services.gemini import GeminiService
+from .services.ollama import OllamaService
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 settings = get_settings()
@@ -19,12 +19,15 @@ settings = get_settings()
 async def lifespan(app: FastAPI):
     async with httpx.AsyncClient(timeout=httpx.Timeout(15.0)) as client:
         app.state.db = SupabaseREST(settings.supabase_url, settings.supabase_anon_key, client)
-        app.state.gemini = GeminiService(
-            settings.gemini_api_key,
-            settings.gemini_model,
-            settings.gemini_fallback_model,
-        )
-        yield
+        async with httpx.AsyncClient(timeout=settings.ollama_timeout_seconds, trust_env=False) as ai_client:
+            app.state.ollama = OllamaService(
+                client=ai_client, base_url=settings.ollama_base_url,
+                model=settings.ollama_model, timeout_seconds=settings.ollama_timeout_seconds,
+                num_ctx=settings.ollama_num_ctx, num_predict=settings.ollama_num_predict,
+                token=settings.ollama_token, think=settings.ollama_think,
+                keep_alive=settings.ollama_keep_alive,
+            )
+            yield
 
 
 app = FastAPI(title="AcadAI API", version="1.0.0", lifespan=lifespan)
@@ -52,4 +55,7 @@ async def root():
 
 @app.get("/health", tags=["meta"])
 async def health():
-    return {"status": "ok", "ai_configured": app.state.gemini.enabled}
+    service = app.state.ollama
+    return {"status": "ok", "ai_configured": service.enabled,
+            "ai_provider": "ollama", "ai_model": service.model,
+            "ai_ready": await service.ready()}

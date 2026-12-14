@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { SendHorizontal, Sparkles, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
-import { fmtHours } from '../lib/time'
+import { fmtSubtaskDuration } from '../lib/time'
 import { ErrorNote, Spinner } from '../components/ui'
 
 const SUGGESTIONS = [
@@ -9,6 +9,7 @@ const SUGGESTIONS = [
   'Do I have free time on Thursday afternoon?',
   'Which deadlines are most at risk?',
   'Help me plan my study week.',
+  'What does research say about study tracking?',
 ]
 
 function Breakdown() {
@@ -78,7 +79,7 @@ function Breakdown() {
             {result.subtasks.map((s, i) => (
               <li key={i} className="flex justify-between gap-2 rounded bg-paper px-2.5 py-1.5">
                 <span>{s.title}</span>
-                <span className="shrink-0 text-ink-mute">{fmtHours(s.estimated_hours)}</span>
+                <span className="shrink-0 text-ink-mute">{fmtSubtaskDuration(s.estimated_hours)}</span>
               </li>
             ))}
           </ul>
@@ -116,8 +117,8 @@ export default function Assistant() {
     setInput('')
     setMessages((m) => [...m, { id: `local-${Date.now()}`, role: 'user', content: message }])
     try {
-      const { reply } = await api.ai.chat(message)
-      setMessages((m) => [...m, { id: `reply-${Date.now()}`, role: 'assistant', content: reply }])
+      const { reply, references } = await api.ai.chat(message)
+      setMessages((m) => [...m, { id: `reply-${Date.now()}`, role: 'assistant', content: reply, references }])
     } catch (e) {
       setMessages((m) => m.slice(0, -1))
       setInput(message)
@@ -164,9 +165,23 @@ export default function Assistant() {
             ) : (
               messages.map((m) => (
                 <div key={m.id} className={`flex ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                  <p className={`max-w-[85%] whitespace-pre-wrap rounded-lg px-3 py-2 text-sm leading-relaxed ${m.role === 'user' ? 'bg-brand text-white' : 'bg-paper text-ink'}`}>
-                    {m.content}
-                  </p>
+                  <div className={`max-w-[85%] break-words rounded-lg px-3 py-2 text-sm leading-relaxed ${m.role === 'user' ? 'bg-brand text-white' : 'bg-paper text-ink'}`}>
+                    <p className="whitespace-pre-wrap">{m.content}</p>
+                    {m.references?.length > 0 && (
+                      <div className="mt-2 border-t border-paper-line pt-2">
+                        <p className="font-medium">Sources</p>
+                        <ul className="space-y-1">
+                          {m.references.map((ref) => (
+                            <li key={ref.number}>
+                              <a className="text-brand underline" href={ref.url} target="_blank" rel="noreferrer">
+                                [{ref.number}] {ref.title}
+                              </a>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
                 </div>
               ))
             )}

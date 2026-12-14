@@ -1,7 +1,11 @@
 from datetime import date, time, timedelta
+from uuid import uuid4
 
+from app.models import Profile
 from app.rules.recommend import block_fits, plan_study_blocks
 from app.rules.schedule import analyze, build_events, free_slots, week_start
+from app.services.planner import build_plan, build_study_plan
+from app.services.snapshot import Snapshot
 from tests.conftest import NOW, TZ, local, make_class, make_task
 
 MON = date(2026, 11, 30)
@@ -103,3 +107,16 @@ def test_study_blocks_fit_free_slots_and_respect_due_dates():
         assert block_fits(start.date(), start, end, result.slots)
         assert start.date() <= task.due_at.astimezone(TZ).date()
     assert blocks[0][0].title == "Urgent"
+
+
+def test_study_plan_labels_a_scheduled_break_only_when_the_gap_is_free():
+    task = make_task("Project", hours=2)
+    profile = Profile(id=uuid4())
+    overlapping_class = make_class("Class", 0, "17:30", "17:45")
+
+    for classes, expected_break in [([], 15), ([overlapping_class], 0)]:
+        snap = Snapshot(profile=profile, classes=classes, tasks=[task], now=NOW)
+        first, second = build_study_plan(build_plan(snap)).study_blocks
+        assert first.end == "17:30" and second.start == "17:45"
+        assert first.break_before_minutes == 0
+        assert second.break_before_minutes == expected_break

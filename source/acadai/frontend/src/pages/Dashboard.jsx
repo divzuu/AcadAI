@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { Fragment, useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Bar, BarChart, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { Sparkles } from 'lucide-react'
@@ -77,45 +77,52 @@ function TackleNext({ task, onDone }) {
   )
 }
 
-function Recommendations() {
-  const [data, setData] = useState(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState(null)
+function Recommendations({ plan }) {
+  const [request, setRequest] = useState(null)
+  const current = request?.plan === plan ? request : null
+  const data = current?.data ?? plan
 
   async function generate() {
-    setBusy(true)
-    setError(null)
+    setRequest({ plan, pending: true, data: current?.data })
     try {
-      setData(await api.ai.recommendations())
+      setRequest({ plan, data: await api.ai.recommendations() })
     } catch (e) {
-      setError(e.message)
-    } finally {
-      setBusy(false)
+      setRequest({ plan, data: current?.data, error: e.message })
     }
   }
 
-  const byDate = (data?.study_blocks ?? []).reduce((acc, b) => ((acc[b.date] ||= []).push(b), acc), {})
+  const byDate = data.study_blocks.reduce((acc, b) => ((acc[b.date] ||= []).push(b), acc), {})
 
   return (
     <section className="panel p-5" aria-labelledby="rec-heading">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="rec-heading" className="text-xl font-semibold">Study plan</h2>
-        <button type="button" className="btn-primary" onClick={generate} disabled={busy}>
-          <Sparkles className="h-4 w-4" aria-hidden="true" />
-          {busy ? 'Planning...' : data ? 'Refresh plan' : 'Suggest a plan'}
-        </button>
+        {data.priorities.length > 0 && (
+          <button type="button" className="btn-primary" onClick={generate} disabled={request?.pending}>
+            <Sparkles className="h-4 w-4" aria-hidden="true" />
+            {current?.pending ? 'Getting advice...' : data.advice ? 'Refresh AI advice' : 'Get AI advice'}
+          </button>
+        )}
       </div>
       <div className="mt-3 space-y-4">
-        <ErrorNote message={error} />
-        {!data && !error && (
-          <p className="text-sm text-ink-soft">
-            Ranks your open tasks and proposes study blocks that fit your free time, using your actual deadlines, classes and conflicts.
-          </p>
-        )}
-        {data && (
+        <ErrorNote message={current?.error} />
+        <p className="text-sm">{data.summary}</p>
+        <div aria-live="polite" className="empty:hidden">
+          {data.advice && (
+            <div className="rounded bg-brand-tint px-3 py-2 text-sm">
+              <p className="font-semibold">AI advice</p>
+              <p>{data.advice}</p>
+            </div>
+          )}
+          {!current?.pending && data.advice_status === 'timeout' && (
+            <p className="text-sm text-ink-soft">AI advice took too long. Your study plan is ready.</p>
+          )}
+          {!current?.pending && data.advice_status === 'unavailable' && (
+            <p className="text-sm text-ink-soft">AI advice is temporarily unavailable.</p>
+          )}
+        </div>
+        {data.priorities.length > 0 && (
           <>
-            <p className="text-sm">{data.summary}</p>
-            {data.source === 'rules' && <Badge>Rule-based plan</Badge>}
             {data.warnings.length > 0 && (
               <ul className="space-y-1 text-sm text-amberink">{data.warnings.map((w) => <li key={w}>{w}</li>)}</ul>
             )}
@@ -137,11 +144,18 @@ function Recommendations() {
                   <div key={day} className="mt-2">
                     <p className="text-sm font-medium">{fmtDay(day)}</p>
                     <ul className="mt-1 space-y-1">
-                      {blocks.map((b) => (
-                        <li key={`${b.task_id}-${b.start}`} className="rounded bg-brand-tint px-3 py-1.5 text-sm">
-                          <strong>{fmtTime(b.start)} to {fmtTime(b.end)}</strong> {b.task_title}
-                          <span className="text-ink-soft">: {b.focus}</span>
-                        </li>
+                      {blocks.map((b, index) => (
+                        <Fragment key={`${b.task_id}-${b.start}`}>
+                          {index > 0 && b.break_before_minutes > 0 && (
+                            <li className="rounded bg-paper px-3 py-1.5 text-sm text-ink-soft">
+                              <strong>Break · {b.break_before_minutes} min</strong>
+                              {' '}{fmtTime(blocks[index - 1].end)} to {fmtTime(b.start)}
+                            </li>
+                          )}
+                          <li className="rounded bg-brand-tint px-3 py-1.5 text-sm">
+                            <strong>{fmtTime(b.start)} to {fmtTime(b.end)}</strong> {b.task_title}
+                          </li>
+                        </Fragment>
                       ))}
                     </ul>
                   </div>
@@ -205,7 +219,7 @@ export default function Dashboard() {
       <div className="grid gap-5 lg:grid-cols-5">
         <div className="space-y-5 lg:col-span-3">
           <TackleNext task={data.priorities[0]} onDone={markDone} />
-          <Recommendations />
+          <Recommendations plan={data.study_plan} />
         </div>
 
         <div className="space-y-5 lg:col-span-2">

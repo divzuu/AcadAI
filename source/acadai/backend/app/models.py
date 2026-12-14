@@ -299,50 +299,14 @@ class CategoryStat(BaseModel):
     completed: int
 
 
-class DashboardOut(BaseModel):
-    today: Date
-    timezone: str
-    metrics: Metrics
-    priorities: list[TaskOut]
-    upcoming: list[TaskOut]
-    conflicts: list[Conflict]
-    heavy_weeks: list[HeavyWeek]
-    daily_load: list[DailyLoad]
-    completion_series: list[SeriesPoint]
-    by_category: list[CategoryStat]
-
-
 # --------------------------------------------------------------------------- AI outputs
-class AIPriority(BaseModel):
-    task_id: str
-    rank: int
-    reason: str
-
-
-class AIStudyBlock(BaseModel):
-    task_id: str
-    date: str  # YYYY-MM-DD
-    start: str  # HH:MM
-    end: str  # HH:MM
-    focus: str
-
-
-class AIRecommendations(BaseModel):
-    """Schema Gemini must follow for study recommendations."""
-
-    summary: str
-    priorities: list[AIPriority]
-    study_blocks: list[AIStudyBlock]
-    warnings: list[str]
-
-
 class AISubtask(BaseModel):
     title: str
     estimated_hours: float
 
 
 class AIBreakdown(BaseModel):
-    """Schema Gemini must follow for project breakdowns."""
+    """Schema Ollama must follow for project breakdowns."""
 
     subtasks: list[AISubtask]
     tip: str
@@ -364,14 +328,31 @@ class StudyBlockOut(BaseModel):
     start: str
     end: str
     focus: str
+    break_before_minutes: int = 0
 
 
 class RecommendationsOut(BaseModel):
-    source: Literal["gemini", "rules"]
+    source: Literal["ollama", "rules"]
     summary: str
     priorities: list[PriorityItem]
     study_blocks: list[StudyBlockOut]
     warnings: list[str]
+    advice: str | None = None
+    advice_status: Literal["timeout", "unavailable"] | None = None
+
+
+class DashboardOut(BaseModel):
+    today: Date
+    timezone: str
+    metrics: Metrics
+    priorities: list[TaskOut]
+    upcoming: list[TaskOut]
+    conflicts: list[Conflict]
+    heavy_weeks: list[HeavyWeek]
+    daily_load: list[DailyLoad]
+    completion_series: list[SeriesPoint]
+    by_category: list[CategoryStat]
+    study_plan: RecommendationsOut
 
 
 class BreakdownIn(BaseModel):
@@ -390,8 +371,15 @@ class ChatIn(BaseModel):
     message: str = Field(min_length=1, max_length=2000)
 
 
+class ChatReference(BaseModel):
+    number: int
+    title: str
+    url: str
+
+
 class ChatOut(BaseModel):
     reply: str
+    references: list[ChatReference] = Field(default_factory=list)
 
 
 class ChatMessage(BaseModel):
@@ -401,3 +389,4 @@ class ChatMessage(BaseModel):
     role: Literal["user", "assistant"]
     content: str
     created_at: AwareDatetime
+    references: list[ChatReference] = Field(default_factory=list)

@@ -6,15 +6,15 @@ from fastapi import Depends, HTTPException, Request
 
 from .config import Settings, get_settings
 from .security import CurrentUser, get_current_user
-from .services.gemini import GeminiService
+from .services.ollama import OllamaService
 
 # Per-process sliding window. Good enough for a single Space replica; use Redis
 # or similar if you scale the backend horizontally.
 _hits: dict[str, deque[float]] = defaultdict(deque)
 
 
-def get_gemini(request: Request) -> GeminiService:
-    return request.app.state.gemini
+def get_ollama(request: Request) -> OllamaService:
+    return request.app.state.ollama
 
 
 async def ai_rate_limit(
