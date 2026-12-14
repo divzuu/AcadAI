@@ -1,0 +1,36 @@
+# Pushes the contents of backend/ to a Hugging Face Space (Docker SDK) whenever
+# backend code changes on main. The Space root must contain Dockerfile and the
+# README.md with the Space YAML header, which backend/ already provides.
+#
+# Required repository settings (Settings > Secrets and variables > Actions):
+#   secret   HF_TOKEN       Hugging Face access token with write access
+#   variable HF_SPACE_REPO  e.g. your-username/acadai-api
+name: Deploy backend to Hugging Face Spaces
+
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**"]
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Push backend/ to the Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_REPO: ${{ vars.HF_SPACE_REPO }}
+        run: |
+          set -euo pipefail
+          rm -rf /tmp/space && mkdir /tmp/space
+          cp -r backend/. /tmp/space/
+          cd /tmp/space
+          rm -rf tests .pytest_cache
+          git init -q -b main
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Deploy ${GITHUB_SHA}"
+          git push --force "https://user:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE_REPO}" main
