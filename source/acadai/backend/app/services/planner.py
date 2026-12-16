@@ -100,6 +100,8 @@ def task_brief(task: TaskRow, result: PriorityResult, tz: ZoneInfo) -> dict:
         "id": str(task.id),
         "title": task.title,
         "category": task.category,
+        "task_type": task.task_type,
+        "grade_weight": task.grade_weight,
         "urgency": task.urgency,
         "course": task.course,
         "status": task.status,

@@ -18,6 +18,7 @@ from pydantic import (
 )
 
 Category = Literal["assignment", "project", "quiz", "exam", "other"]
+TaskType = Literal["exam", "quiz", "project_submission", "presentation", "lab", "assignment", "discussion", "reading", "other"]
 Urgency = Literal["low", "medium", "high", "critical"]
 Status = Literal["todo", "in_progress", "done"]
 Severity = Literal["low", "medium", "high"]
@@ -158,6 +159,8 @@ class TaskCreate(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     description: str | None = Field(None, max_length=5000)
     category: Category = "assignment"
+    task_type: TaskType = "other"
+    grade_weight: float | None = Field(None, ge=0, le=100)
     urgency: Urgency = "medium"
     course: str | None = Field(None, max_length=60)
     semester: Semester | None = None
@@ -179,6 +182,8 @@ class TaskUpdate(BaseModel):
     title: str | None = Field(None, min_length=1, max_length=200)
     description: str | None = Field(None, max_length=5000)
     category: Category | None = None
+    task_type: TaskType | None = None
+    grade_weight: float | None = Field(None, ge=0, le=100)
     urgency: Urgency | None = None
     course: str | None = Field(None, max_length=60)
     semester: Semester | None = None
@@ -202,6 +207,8 @@ class TaskRow(BaseModel):
     title: str
     description: str | None = None
     category: Category = "assignment"
+    task_type: TaskType = "other"
+    grade_weight: float | None = None
     urgency: Urgency = "medium"
     course: str | None = None
     semester: Semester | None = None

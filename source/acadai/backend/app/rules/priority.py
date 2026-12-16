@@ -1,6 +1,6 @@
 """Deterministic task priority scoring (0-100). No ML, no randomness.
 
-score = deadline proximity (0-45) + urgency (0-20) + category (0-15) + effort pressure (0-20)
+score = deadline (0-40) + task type (0-20) + grade weight (0-15) + workload (0-10) + effort pressure (0-15)
 
 * Deadline proximity decays exponentially (half-life 48h); overdue tasks get the maximum.
 * Effort pressure compares the work still needed with the study hours available before the
@@ -13,19 +13,13 @@ from datetime import datetime
 
 from ..models import PriorityResult, TaskRow
 
-W_DEADLINE = 45.0
-W_EFFORT = 20.0
+W_DEADLINE = 40.0
+W_EFFORT = 15.0
 DEADLINE_HALF_LIFE_HOURS = 48.0
 
-URGENCY_POINTS = {"low": 0.0, "medium": 7.0, "high": 14.0, "critical": 20.0}
-CATEGORY_POINTS = {"exam": 15.0, "project": 12.0, "quiz": 10.0, "assignment": 8.0, "other": 3.0}
-CATEGORY_LABEL = {
-    "exam": "Exam",
-    "project": "Project",
-    "quiz": "Quiz",
-    "assignment": "Assignment",
-    "other": "Task",
-}
+URGENCY_POINTS = {"low": 0.0, "medium": 5.0, "high": 10.0, "critical": 15.0}
+TYPE_POINTS = {"exam": 20.0, "project_submission": 18.0, "quiz": 17.0, "presentation": 16.0,
+               "lab": 15.0, "assignment": 13.0, "discussion": 8.0, "reading": 5.0, "other": 10.0}
 
 
 def label_for(score: float) -> str:
@@ -55,8 +49,9 @@ def score_task(task: TaskRow, now: datetime, daily_study_hours: float = 3.0) -> 
     overdue = hours_left <= 0
 
     deadline = W_DEADLINE if overdue else W_DEADLINE * 0.5 ** (hours_left / DEADLINE_HALF_LIFE_HOURS)
-    urgency = URGENCY_POINTS[task.urgency]
-    category = CATEGORY_POINTS[task.category]
+    workload = URGENCY_POINTS[task.urgency] * (10.0 / 15.0)
+    task_type = TYPE_POINTS[task.task_type]
+    grade_weight = 7.5 if task.grade_weight is None else 15.0 * task.grade_weight / 100.0
 
     remaining = task.remaining_hours
     days_left = 1 if overdue else max(1, math.ceil(hours_left / 24))
@@ -64,7 +59,7 @@ def score_task(task: TaskRow, now: datetime, daily_study_hours: float = 3.0) -> 
     ratio = remaining / available
     effort = W_EFFORT * min(1.0, ratio)
 
-    score = round(min(100.0, deadline + urgency + category + effort), 1)
+    score = round(min(100.0, deadline + task_type + grade_weight + workload + effort), 1)
 
     reasons: list[str] = []
     if overdue:
@@ -72,9 +67,12 @@ def score_task(task: TaskRow, now: datetime, daily_study_hours: float = 3.0) -> 
     else:
         reasons.append(f"Due in {humanize_hours(hours_left)}")
     if task.urgency in ("high", "critical"):
-        reasons.append(f"Marked {task.urgency} urgency")
-    if task.category in ("exam", "project", "quiz"):
-        reasons.append(f"{CATEGORY_LABEL[task.category]} carries extra weight")
+        workload = "heavy" if task.urgency == "high" else "critical"
+        reasons.append(f"Marked {workload} workload")
+    if task.task_type in ("exam", "project_submission", "quiz"):
+        reasons.append(f"{task.task_type.replace('_', ' ').title()} has higher assessment impact")
+    if task.grade_weight is not None:
+        reasons.append(f"Counts for {task.grade_weight:g}% of the course grade")
     if ratio >= 0.5:
         reasons.append(
             f"About {remaining:g} h of work left with roughly {available:g} h of study time available"

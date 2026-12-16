@@ -75,6 +75,7 @@ export const api = {
   schedule: (start, end) => request('/api/schedule', { params: { start, end } }),
   dashboard: () => request('/api/dashboard'),
   ai: {
+    references: () => request('/api/ai/references'),
     recommendations: () => request('/api/ai/recommendations', { method: 'POST' }),
     chat: (message) => request('/api/ai/chat', { method: 'POST', body: { message } }),
     history: () => request('/api/ai/chat/history'),

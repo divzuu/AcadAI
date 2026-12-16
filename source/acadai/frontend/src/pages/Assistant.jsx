@@ -3,6 +3,20 @@ import { SendHorizontal, Sparkles, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { fmtSubtaskDuration } from '../lib/time'
 import { ErrorNote, Spinner } from '../components/ui'
+import References from '../components/References'
+
+const DATASET_REFERENCES = [
+  { title: 'SAGE Journals article (1529100612453266)', url: 'https://journals.sagepub.com/doi/10.1177/1529100612453266' },
+  { title: 'PLOS ONE article (10.1371/journal.pone.0245066)', url: 'https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0245066' },
+  { title: 'SAGE Journals article (10.1111/j.1467-9280.2006.01693.x)', url: 'https://journals.sagepub.com/doi/10.1111/j.1467-9280.2006.01693.x' },
+  { title: 'APA PsycNet article (10.1037/0033-2909.132.3.354)', url: 'https://psycnet.apa.org/doiLanding?doi=10.1037%2F0033-2909.132.3.354' },
+  { title: 'ACL Anthology paper (2023.acl-long.754)', url: 'https://aclanthology.org/2023.acl-long.754/' },
+  { title: 'Taylor & Francis article (s15430421tip4102_2)', url: 'https://www.tandfonline.com/doi/abs/10.1207/s15430421tip4102_2' },
+  { title: 'Oxford Academic article (Sleep, 38(6), 843)', url: 'https://academic.oup.com/sleep/article-abstract/38/6/843/2416939?redirectedFrom=fulltext' },
+  { title: 'Philippine Information Agency: DOH mental health programs and crisis hotlines', url: 'https://pia.gov.ph/news/doh-mental-health-programs-crisis-hotlines-available-this-undas/' },
+  { title: 'Philippine Government eHotlines', url: 'https://ehotlines.e.gov.ph/' },
+  { title: 'CHED Regional Office I: Mental health', url: 'https://region1.ched.gov.ph/page/mentalhealth' },
+]
 
 const SUGGESTIONS = [
   'What should I work on first today?',
@@ -156,11 +170,6 @@ export default function Assistant() {
               <div>
                 <p className="font-display text-lg font-semibold">Ask about your schedule</p>
                 <p className="mt-1 text-sm text-ink-soft">Answers use your real tasks, classes and free time.</p>
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {SUGGESTIONS.map((s) => (
-                    <button key={s} type="button" className="btn-ghost text-left" onClick={() => send(s)}>{s}</button>
-                  ))}
-                </div>
               </div>
             ) : (
               messages.map((m) => (
@@ -189,6 +198,14 @@ export default function Assistant() {
             <div ref={endRef} />
           </div>
           <div className="border-t border-paper-line p-3">
+            <div className="mb-3">
+              <p className="mb-2 text-xs font-medium text-ink-mute">Suggested prompts</p>
+              <div className="flex flex-wrap gap-2">
+                {SUGGESTIONS.map((s) => (
+                  <button key={s} type="button" className="btn-ghost text-left text-xs" onClick={() => send(s)} disabled={sending || !messages}>{s}</button>
+                ))}
+              </div>
+            </div>
             <ErrorNote message={error} />
             <form
               onSubmit={(e) => { e.preventDefault(); send(input) }}
@@ -211,6 +228,8 @@ export default function Assistant() {
 
         <Breakdown />
       </div>
+
+      <References title="References" items={DATASET_REFERENCES} />
     </div>
   )
 }

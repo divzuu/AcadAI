@@ -235,5 +235,61 @@
       "student task management"
     ],
     "summary": "The SDCA app combined a dashboard, event calendar, task list and reminder alerts. End users and experts rated software acceptability. Those ratings assess the application as designed and do not measure gains in grades."
+  },
+  {
+    "topic": "Assessment Workload and Student Time Expectations",
+    "url": "https://bera-journals.onlinelibrary.wiley.com/doi/10.1002/rev3.70170",
+    "title": "Clarifying the unseen: Assessment workload and time expectations for students in higher education",
+    "authors": "Astrid Kramer, Ya-Ping (Amy) Hsiao and Miranda Stienstra",
+    "year": 2026,
+    "doi": "10.1002/rev3.70170",
+    "keywords": [
+      "assessment workload",
+      "assessment weight",
+      "grade weight",
+      "time expectations",
+      "assessment types",
+      "high stakes assessment",
+      "task difficulty",
+      "workload distribution"
+    ],
+    "summary": "This review and synthesis identifies assessment quantity, grade weight, difficulty, task type, clarity and timing as dimensions of student workload. It supports making assessment expectations visible; it does not prescribe numerical priority-score weights."
+  },
+  {
+    "topic": "Assessment Stakes, Grade Weight and Workload",
+    "url": "https://www.ualberta.ca/en/centre-for-teaching-and-learning/resources/course-design/balanced-assessment-plans.html",
+    "title": "Balanced Assessment Plans",
+    "authors": "University of Alberta Centre for Teaching and Learning",
+    "keywords": [
+      "assessment stakes",
+      "balanced assessment",
+      "grade weighting",
+      "assessment weight",
+      "low stakes",
+      "high stakes",
+      "student workload",
+      "exam",
+      "project submission",
+      "discussion"
+    ],
+    "summary": "This teaching guide recommends balancing low- and high-stakes assessments, making workload and expectations clear, and aligning grade weight with effort and complexity. It is practical guidance, not a validation of a specific task-priority algorithm."
+  },
+  {
+    "topic": "Time Management and Academic Achievement",
+    "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7799745/",
+    "title": "Does time management work? A meta-analysis",
+    "authors": "Brad Aeon, Aïda Faber and Alexandra Panaccio",
+    "year": 2021,
+    "doi": "10.1371/journal.pone.0245066",
+    "record_url": "https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0245066",
+    "keywords": [
+      "time management",
+      "academic achievement",
+      "task prioritization",
+      "deadline planning",
+      "study planning",
+      "student workload"
+    ],
+    "summary": "This meta-analysis found time management to be moderately associated with academic achievement and well-being. It supports structured planning generally, but does not test or validate this application's scoring weights."
   }
 ]

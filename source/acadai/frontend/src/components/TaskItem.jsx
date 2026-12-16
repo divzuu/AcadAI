@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Check, ChevronDown, ChevronRight, Pencil, Sparkles, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
-import { CATEGORIES, URGENCIES, labelOf } from '../lib/constants'
+import { TASK_TYPES, URGENCIES, labelOf } from '../lib/constants'
 import { fmtDateTime, fmtHours, fmtSubtaskDuration } from '../lib/time'
 import { Badge, ErrorNote } from './ui'
 
@@ -56,9 +56,13 @@ export default function TaskItem({ task, onChange, onEdit }) {
             {task.course && <span className="text-sm text-ink-mute">{task.course}</span>}
           </div>
           <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-ink-soft">
-            <Badge>{labelOf(CATEGORIES, task.category)}</Badge>
-            <Badge tone={task.urgency}>{labelOf(URGENCIES, task.urgency)} urgency</Badge>
-            {!done && <Badge tone={task.priority_label}>Priority {Math.round(task.priority_score)}</Badge>}
+            <Badge>{labelOf(TASK_TYPES, task.task_type)}</Badge>
+            <Badge tone={task.urgency}>{labelOf(URGENCIES, task.urgency)} workload</Badge>
+            {!done && (
+              <Badge tone={task.priority_label === 'critical' ? 'high' : task.priority_label}>
+                {task.priority_label === 'critical' ? 'High' : `${task.priority_label[0].toUpperCase()}${task.priority_label.slice(1)}`} priority
+              </Badge>
+            )}
             <span className={task.is_overdue && !done ? 'font-semibold text-pen' : ''}>
               {task.is_overdue && !done ? 'Overdue: ' : ''}
               {fmtDateTime(task.due_at)}

@@ -84,6 +84,9 @@ create table if not exists public.tasks (
   description     text check (char_length(description) <= 5000),
   category        text not null default 'assignment'
                     check (category in ('assignment', 'project', 'quiz', 'exam', 'other')),
+  task_type       text not null default 'other'
+                    check (task_type in ('exam', 'quiz', 'project_submission', 'presentation', 'lab', 'assignment', 'discussion', 'reading', 'other')),
+  grade_weight    numeric(5,2) check (grade_weight is null or grade_weight between 0 and 100),
   urgency         text not null default 'medium'
                     check (urgency in ('low', 'medium', 'high', 'critical')),
   course          text check (char_length(course) <= 60),
@@ -104,6 +107,18 @@ alter table public.class_schedules add column if not exists semester text not nu
 alter table public.class_schedules add column if not exists year_level smallint not null default 1;
 alter table public.tasks add column if not exists semester text;
 alter table public.tasks add column if not exists year_level smallint;
+alter table public.tasks add column if not exists task_type text not null default 'other';
+alter table public.tasks add column if not exists grade_weight numeric(5,2);
+alter table public.tasks drop constraint if exists tasks_task_type_check;
+alter table public.tasks add constraint tasks_task_type_check
+  check (task_type in ('exam', 'quiz', 'project_submission', 'presentation', 'lab', 'assignment', 'discussion', 'reading', 'other'));
+alter table public.tasks drop constraint if exists tasks_grade_weight_check;
+alter table public.tasks add constraint tasks_grade_weight_check
+  check (grade_weight is null or grade_weight between 0 and 100);
+update public.tasks set task_type = case category
+  when 'exam' then 'exam' when 'quiz' then 'quiz' when 'project' then 'project_submission'
+  when 'assignment' then 'assignment' else 'other' end
+where task_type = 'other';
 
 drop trigger if exists tasks_updated_at on public.tasks;
 create trigger tasks_updated_at before update on public.tasks

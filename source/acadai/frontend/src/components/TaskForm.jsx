@@ -1,9 +1,26 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
-import { CATEGORIES, URGENCIES } from '../lib/constants'
+import { TASK_TYPES, URGENCIES } from '../lib/constants'
 import { addDays, getTimezone, isoToWall, todayStr, wallToIso } from '../lib/time'
 import { ErrorNote } from './ui'
+
+const TYPE_CATEGORY = { exam: 'exam', quiz: 'quiz', project_submission: 'project', presentation: 'project', lab: 'project', assignment: 'assignment', discussion: 'assignment', reading: 'assignment', other: 'other' }
+const GRADE_IMPACT = [
+  { value: 'small', label: 'Small part of my final grade', weight: 10 },
+  { value: 'medium', label: 'Some of my final grade', weight: 35 },
+  { value: 'large', label: 'Large part of my final grade', weight: 65 },
+  { value: 'major', label: 'One of the biggest grade items', weight: 90 },
+  { value: 'unsure', label: "I'm not sure", weight: null },
+]
+
+function impactForWeight(weight) {
+  if (weight == null) return 'unsure'
+  if (weight < 20) return 'small'
+  if (weight < 50) return 'medium'
+  if (weight < 80) return 'large'
+  return 'major'
+}
 
 export default function TaskForm({ task, onSave, onCancel }) {
   const [form, setForm] = useState(() => ({
@@ -11,7 +28,8 @@ export default function TaskForm({ task, onSave, onCancel }) {
     course: task?.course ?? '',
     semester: task?.semester ?? '1st',
     year_level: task?.year_level ?? '',
-    category: task?.category ?? 'assignment',
+    task_type: task?.task_type ?? ({ project: 'project_submission', ...TYPE_CATEGORY }[task?.category] || 'assignment'),
+    grade_impact: impactForWeight(task?.grade_weight),
     urgency: task?.urgency ?? 'medium',
     due: task ? isoToWall(task.due_at) : `${addDays(todayStr(), 1)}T23:59`,
     hours: task?.estimated_hours ?? 2,
@@ -37,7 +55,9 @@ export default function TaskForm({ task, onSave, onCancel }) {
         course: form.course.trim() || null,
         semester: form.course ? form.semester : null,
         year_level: form.course && form.year_level ? Number(form.year_level) : null,
-        category: form.category,
+        category: TYPE_CATEGORY[form.task_type],
+        task_type: form.task_type,
+        grade_weight: GRADE_IMPACT.find((impact) => impact.value === form.grade_impact)?.weight ?? null,
         urgency: form.urgency,
         due_at: wallToIso(form.due),
         estimated_hours: Number(form.hours),
@@ -58,17 +78,24 @@ export default function TaskForm({ task, onSave, onCancel }) {
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="label" htmlFor="t-cat">Category</label>
-          <select id="t-cat" className="field" value={form.category} onChange={set('category')}>
-            {CATEGORIES.map((c) => <option key={c.value} value={c.value}>{c.label}</option>)}
+          <label className="label" htmlFor="t-type">Task type</label>
+          <select id="t-type" className="field" value={form.task_type} onChange={set('task_type')}>
+            {TASK_TYPES.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
           </select>
         </div>
         <div>
-          <label className="label" htmlFor="t-urg">Urgency</label>
+          <label className="label" htmlFor="t-urg">Workload</label>
           <select id="t-urg" className="field" value={form.urgency} onChange={set('urgency')}>
             {URGENCIES.map((u) => <option key={u.value} value={u.value}>{u.label}</option>)}
           </select>
         </div>
+      </div>
+      <div>
+        <label className="label" htmlFor="t-weight">How much does this affect your final grade?</label>
+        <select id="t-weight" className="field" value={form.grade_impact} onChange={set('grade_impact')}>
+          {GRADE_IMPACT.map((impact) => <option key={impact.value} value={impact.value}>{impact.label}</option>)}
+        </select>
+        <p className="mt-1 text-xs text-ink-mute">Choose the closest option from your course syllabus. This helps rank tasks with the same deadline.</p>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -96,7 +123,7 @@ export default function TaskForm({ task, onSave, onCancel }) {
       </div>
       <div>
         <label className="label" htmlFor="t-due">
-          {form.category === 'exam' || form.category === 'quiz' ? 'Starts at' : 'Due'} <span className="font-normal text-ink-mute">({getTimezone()})</span>
+          {form.task_type === 'exam' || form.task_type === 'quiz' ? 'Starts at' : 'Due'} <span className="font-normal text-ink-mute">({getTimezone()})</span>
         </label>
         <input id="t-due" className="field" type="datetime-local" required value={form.due} onChange={set('due')} />
       </div>

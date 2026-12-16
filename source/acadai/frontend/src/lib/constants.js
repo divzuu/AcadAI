@@ -5,10 +5,21 @@ export const CATEGORIES = [
   { value: 'exam', label: 'Exam' },
   { value: 'other', label: 'Other' },
 ]
+export const TASK_TYPES = [
+  { value: 'exam', label: 'Exam' },
+  { value: 'quiz', label: 'Quiz' },
+  { value: 'project_submission', label: 'Project submission' },
+  { value: 'presentation', label: 'Presentation' },
+  { value: 'lab', label: 'Lab / practical' },
+  { value: 'assignment', label: 'Assignment' },
+  { value: 'discussion', label: 'Discussion' },
+  { value: 'reading', label: 'Reading' },
+  { value: 'other', label: 'Other' },
+]
 export const URGENCIES = [
-  { value: 'low', label: 'Low' },
+  { value: 'low', label: 'Light' },
   { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' },
+  { value: 'high', label: 'Heavy' },
   { value: 'critical', label: 'Critical' },
 ]
 export const MIN_PASSWORD_LENGTH = 8

@@ -8,6 +8,7 @@ import { CATEGORIES, labelOf } from '../lib/constants'
 import { fmtDateTime, fmtDay, fmtHours, fmtTime } from '../lib/time'
 import ConflictList from '../components/ConflictList'
 import { Badge, EmptyState, ErrorNote, Spinner } from '../components/ui'
+import References from '../components/References'
 
 const short = (d) => fmtDay(d, { month: 'short', day: 'numeric' })
 const COLORS = { pine: '#1F7A55', brand: '#3446D3', pen: '#D62839', line: '#D9DFEB', mute: '#667290' }
@@ -131,7 +132,10 @@ function Recommendations({ plan }) {
                 <li key={p.task_id} className="flex gap-3 text-sm">
                   <span className="w-5 shrink-0 font-display font-bold text-ink-mute">{p.rank}</span>
                   <span className="flex-1">
-                    <strong>{p.title}</strong> <Badge tone={p.label}>{Math.round(p.score)}</Badge>
+                    <strong>{p.title}</strong>{' '}
+                    <Badge tone={p.label === 'critical' ? 'high' : p.label}>
+                      {p.label === 'critical' ? 'High' : `${p.label[0].toUpperCase()}${p.label.slice(1)}`} priority
+                    </Badge>
                     <span className="block text-ink-soft">{p.reason}</span>
                   </span>
                 </li>
@@ -173,6 +177,7 @@ export default function Dashboard() {
   const { profile } = useAuth()
   const [data, setData] = useState(null)
   const [error, setError] = useState(null)
+  const [references, setReferences] = useState([])
 
   const load = useCallback(async () => {
     try {
@@ -185,6 +190,9 @@ export default function Dashboard() {
   useEffect(() => {
     load()
   }, [load])
+  useEffect(() => {
+    api.ai.references().then(setReferences).catch(() => setReferences([]))
+  }, [])
 
   async function markDone(task) {
     try {
@@ -241,7 +249,9 @@ export default function Dashboard() {
                       <span className="block truncate font-semibold">{t.title}</span>
                       <span className={t.is_overdue ? 'text-pen' : 'text-ink-soft'}>{fmtDateTime(t.due_at)}</span>
                     </span>
-                    <Badge tone={t.priority_label}>{Math.round(t.priority_score)}</Badge>
+                    <Badge tone={t.priority_label === 'critical' ? 'high' : t.priority_label}>
+                      {t.priority_label === 'critical' ? 'High' : `${t.priority_label[0].toUpperCase()}${t.priority_label.slice(1)}`} priority
+                    </Badge>
                   </li>
                 ))}
               </ul>
@@ -306,6 +316,8 @@ export default function Dashboard() {
           </div>
         </section>
       )}
+
+      <References title="Academic planning references" items={references} />
     </div>
   )
 }

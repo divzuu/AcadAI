@@ -24,12 +24,21 @@ from ..security import CurrentUser, get_current_user
 from ..services import prompts
 from ..services.ollama import OllamaError, OllamaService, OllamaTimeoutError
 from ..services.planner import build_chat_context, build_plan, build_study_plan, task_brief
-from ..services.references import cite_reply, find_references, read_saved_reply, reply_for_storage
+from ..services.references import cite_reply, find_references, load_references, read_saved_reply, reply_for_storage
 from ..services.snapshot import fetch_tasks, get_or_create_profile, load_snapshot
 
 router = APIRouter(prefix="/api/ai", tags=["ai"], dependencies=[Depends(ai_rate_limit)])
 
 HISTORY_TURNS = 12
+
+
+@router.get("/references")
+async def references_catalog():
+    """Expose the curated academic-planning bibliography for the UI."""
+    return [
+        {"topic": reference.topic, "title": reference.label, "url": reference.url}
+        for reference in load_references()
+    ]
 
 
 def _require_ai(ollama: OllamaService) -> None:
@@ -139,7 +148,8 @@ async def recommendations(
     if result.study_blocks:
         task_id = result.study_blocks[0].task_id
         task = next(candidate for candidate, _ in plan.scored if str(candidate.id) == task_id)
-    context = {"title": task.title, "category": task.category, "description": (task.description or "")[:400]}
+    context = {"title": task.title, "category": task.category, "task_type": task.task_type,
+               "grade_weight": task.grade_weight, "description": (task.description or "")[:400]}
     try:
         result.advice = await ollama.chat(
             system=prompts.STUDY_ADVICE_SYSTEM,
@@ -178,6 +188,8 @@ async def breakdown(
 
     context = task_brief(task, score_task(task, now, profile.daily_study_hours), profile.tz)
     context["description"] = task.description
+    context["task_type"] = task.task_type
+    context["grade_weight"] = task.grade_weight
     context["existing_subtasks"] = [s.title for s in task.subtasks]
     prompt = "Task to break down (JSON):\n" + prompts.dump(context)
     try:
